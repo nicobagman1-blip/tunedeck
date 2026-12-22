@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using TuneDeck.Core;
+using TuneDeck.Core.Arrange;
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Devices;
@@ -196,6 +197,28 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Prepares "Tidy up" (Q9) for a folder in the Music tab, or the whole tab; null when no player is shown or
+    /// the tab has no Music folder. The scan starts when the window calls <see cref="TidyViewModel.ScanAsync"/>.
+    /// </summary>
+    /// <param name="musicTree">The Music tab's tree.</param>
+    /// <param name="scope">The selected folder, or the tab's tree.</param>
+    public TidyViewModel? StartTidy(FolderNode musicTree, FolderNode scope)
+    {
+        if (_shown is not { } player)
+        {
+            return null;
+        }
+
+        return new TidyViewModel(player, musicTree, scope, path => ReadTagsForTidy(player, path), _log);
+    }
+
+    /// <summary>Queues the ticked changes of a confirmed tidy-up, then the ticked empty folders.</summary>
+    /// <param name="changes">The ticked song changes.</param>
+    /// <param name="emptyFolders">The ticked folders to remove, deepest first.</param>
+    public void ApplyTidy(IReadOnlyList<SongChange> changes, IReadOnlyList<string> emptyFolders) =>
+        Plan(player => TransferPlanner.Tidy(player, changes, emptyFolders));
+
     /// <summary>Queues creating a folder.</summary>
     /// <param name="parent">Folder to create it in.</param>
     /// <param name="name">Name of the new folder.</param>
@@ -331,6 +354,14 @@ public sealed class MainViewModel : ObservableObject
         area.Tree is not null && DevicePath.AreSame(area.Path, snapshot.Capability.MusicRoot)
             ? new TagPanelViewModel(ReadTagsAsync, EditTags)
             : null;
+
+    // One song per use of the connection, so the scan never holds the player for long (Q18).
+    private SongTags ReadTagsForTidy(DeviceSnapshot player, string path)
+    {
+        SongTags? read = null;
+        _connection.Use(player.Device.Id, (storage, capability) => read = _operations(storage, capability).ReadTags(path));
+        return read!;
+    }
 
     private void Plan(Func<DeviceSnapshot, IReadOnlyList<TransferItem>> plan)
     {

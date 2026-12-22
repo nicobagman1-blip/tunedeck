@@ -45,9 +45,20 @@ public sealed class TidyPlan
             files.Add(DevicePath.Normalize(change.NewPath));
         }
 
+        // Every folder that still holds a file, at any depth: one walk up from each file (runs on every untick).
+        var holding = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string file in files)
+        {
+            string folder = DevicePath.Parent(file);
+            while (holding.Add(folder) && folder != DevicePath.Root)
+            {
+                folder = DevicePath.Parent(folder);
+            }
+        }
+
         return folders
-            .Where(f => !files.Any(file => DevicePath.IsSameOrInside(file, f.Path)))
             .Select(f => DevicePath.Normalize(f.Path))
+            .Where(path => !holding.Contains(path))
             .OrderByDescending(p => DevicePath.Segments(p).Count)
             .ThenBy(p => p, StringComparer.OrdinalIgnoreCase)
             .ToList();

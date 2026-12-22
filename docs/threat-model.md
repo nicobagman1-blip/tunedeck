@@ -46,6 +46,16 @@ mitigations for T1, T4 and T5 implemented and reviewed in step 3 (see the status
 - **T7:** ATL.NET 8.1.0 (MIT) and its dependency Ude.NetStandard 1.2.0 (MPL-1.1, archived, no known
   vulnerabilities) are pinned by the lockfiles; CI's vulnerable-package check covers both.
 
+## Status (step 5)
+- **T1:** names built from tags go through `SongNames.SafeSegment`: characters FAT forbids, separators and
+  control characters are replaced or dropped, "." and ".." come out empty (the song then stays), and lengths
+  are capped. Every change passes `TidyPlanner.CheckChange` (inside the Music tab, valid name, depth limit)
+  when planned, queued and run. Tests: `SongNamesTests`, `TidyPlannerTests` (traversal in tags).
+- **T4:** nothing is written before the preview is confirmed; nothing is overwritten (clash: number or skip);
+  each song stays playable or in the trash if the player is unplugged at any step (ADR 0008).
+  Tests: `PlayerOperationsTidyTests` (unplug at every write and mid-read).
+- **T6:** tidy-ups log device paths only; titles that are not part of a path never reach the log.
+
 ## Out of scope
 - Malware already running as the user: it can change the player without TuneDeck.
 - Physical access to the player.

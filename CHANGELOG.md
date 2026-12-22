@@ -6,6 +6,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Tidy up (step 5, ADR 0008): for the selected Music folder or the whole tab, reads every song's tags and
+  previews each change with a tick box: clean-up strips "(Official Video)", "[Lyrics]" and similar from names
+  and titles and fills empty title, artist and track tags from "Artist - Title" names; arrange moves songs to
+  `MUSIC\Artist\Album\NN - Title.ext` (`Singles` without an album). Songs lacking artist or title stay put,
+  listed with the reason. Nothing is overwritten (taken names get a number); folders left empty are offered
+  for removal. Changes run through the queue, one pass per song.
 - Tag editing (step 4, ADR 0007): the Music tab shows the selected song's title, artist, album and track
   number, read from the player; saving replaces the song through a round trip (copy, edit, upload under a
   temporary name, verify, old copy to the trash, rename). Selecting a folder sets artist and album for

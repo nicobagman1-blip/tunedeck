@@ -53,6 +53,9 @@
                     <Button Content="Rename…" Click="OnRenameClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                     <Button Content="Move to…" Click="OnMoveClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                     <Button Content="Delete" Click="OnDeleteClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
+                    <Button Content="Tidy up…" Click="OnTidyClick" IsEnabled="{Binding HasItems}" Style="{StaticResource ToolButton}"
+                            Visibility="{Binding HasTags, Converter={StaticResource Visible}}"
+                            ToolTip="Preview clean-up of names and tags, and arranging into Artist\Album folders, for the selected folder or the whole tab" />
                 </StackPanel>
                 <!-- Tag panel (Q17), Music tab only. MaxLength 250 = TagRules.MaxTextLength. -->
                 <Border DockPanel.Dock="Right" Width="300" Margin="12,0,0,0" Padding="12,0,0,0" BorderThickness="1,0,0,0"

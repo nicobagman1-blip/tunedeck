@@ -11,6 +11,7 @@ using Microsoft.Win32;
 using TuneDeck.App.Dialogs;
 using TuneDeck.App.ViewModels;
 using TuneDeck.Core;
+using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Tags;
 using TuneDeck.Core.Trash;
 
@@ -247,6 +248,33 @@ public partial class MainWindow : Window
         if (answer == MessageBoxResult.Yes)
         {
             _viewModel.Move(node, target);
+        }
+    }
+
+    // Tidy up (Q9): the selected folder, or the whole Music tab when a song or nothing is selected.
+    private void OnTidyClick(object sender, RoutedEventArgs e)
+    {
+        if (AreaOf(sender) is not { HasTags: true, Root: { } root } area)
+        {
+            return;
+        }
+
+        if (_viewModel.IsQueueRunning)
+        {
+            MessageBox.Show(this, "Wait until the queue is done, so the preview shows the player as it is.", "Tidy up", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        FolderNode scope = area.Selected is { IsFolder: true } folder ? folder.Node : root.Node;
+        if (_viewModel.StartTidy(root.Node, scope) is not { } tidy)
+        {
+            return;
+        }
+
+        var window = new TidyWindow(tidy) { Owner = this };
+        if (window.ShowDialog() == true)
+        {
+            _viewModel.ApplyTidy(window.ChosenChanges, window.ChosenFolders);
         }
     }
 

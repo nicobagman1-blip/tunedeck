@@ -7,8 +7,9 @@ Built for the NWZ-B172F. Other MTP Walkmans that carry a `capability_00.xml` sho
 TuneDeck is not affiliated with Sony. "Walkman" is a trademark of Sony Group Corporation.
 
 > **Status:** early development. TuneDeck finds the player, shows what is on it, adds, deletes
-> (to a local trash, restorable for 30 days), moves and renames songs, and fixes their tags.
-> Auto-arrange and name clean-up come next.
+> (to a local trash, restorable for 30 days), moves and renames songs, fixes their tags, and tidies the
+> Music tab into `Artist\Album\NN - Title` with video-site noise removed, always previewed first.
+> Audiobooks and Recordings tabs and Device page warnings come next.
 > See the build plan in [docs/design-log.md](docs/design-log.md) (Q16).
 
 ## Why
@@ -58,7 +59,7 @@ Start menu shortcut. No admin rights needed.
 **Roll back:** `git checkout <earlier tag>`, run `.\install.ps1`, then `git switch main`.
 **Uninstall:** delete `%LOCALAPPDATA%\Programs\TuneDeck` and the TuneDeck Start menu shortcut.
 App data lives in `%LOCALAPPDATA%\TuneDeck`: `Trash\` holds deleted songs for 30 days (restore them
-from the Trash tab), `Staging\` holds copies briefly during moves and tag edits. If something goes wrong, the details are in
+from the Trash tab), `Staging\` holds copies briefly during moves, tag edits and tidy-ups. If something goes wrong, the details are in
 `%LOCALAPPDATA%\TuneDeck\logs\` (one file per day).
 
 ## Project layout

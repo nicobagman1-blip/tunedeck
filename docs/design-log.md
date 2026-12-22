@@ -98,3 +98,17 @@ Why: read-only until step 3, so nothing on the player can be harmed while the ba
 Why: the four fields drive auto-arrange (Q9); reading every song on connect would cost minutes of USB
 traffic each time; a folder edit covers the common "fix an album" case without custom tree selection.
 See ADR 0007.
+
+**Q18 Tidy-up details** (step 5, decided 2026-12-22, within Q9).
+- One "Tidy up…" window for the selected Music folder or the whole tab, with two ticks: clean-up and arrange.
+  Changing a tick plans again from the same scan.
+- The window reads every song's tags when it opens (one song at a time, cancellable), never on connect (Q17).
+- Clean-up also strips noise from title tags that are set, and fills an empty track number from a leading
+  "01 - " in the name. Tags that are set are otherwise kept; only the fields that change are written.
+- A song's current name and every name on the player count as taken, so a clash gets "Name (2)" up to 99,
+  else the song stays; no change depends on another one happening first.
+- Folder names are capped at 64 characters, file names at 100; characters FAT forbids are replaced or dropped.
+- Folders the ticked changes empty are offered (ticked) for removal, after the songs; empty folders that were
+  already empty are not touched.
+Why: one scan serves both actions and the preview; counting current names as taken trades a few numbered
+names for never relying on order, which keeps every failure safe (ADR 0008).
