@@ -39,6 +39,18 @@ public sealed class PlayerOperations
     /// <summary>Refusal for removing a folder that holds files again.</summary>
     public const string NotEmpty = "This folder isn't empty, so it is left as it is.";
 
+    /// <summary>Refusal when the folder chosen on the PC has gone.</summary>
+    public const string PcFolderMissing = "The folder on the PC can't be found. Choose it again.";
+
+    /// <summary>Refusal when the PC's drive is too full for an export.</summary>
+    public const string PcNoSpace = "There isn't enough free space on the PC for this file.";
+
+    /// <summary>Refusal when the export can't be written on the PC.</summary>
+    public const string PcWriteFailed = "The file couldn't be saved in the folder on the PC. Check that the folder can be written to.";
+
+    /// <summary>Refusal when every numbered name is taken on the PC.</summary>
+    public const string PcNamesTaken = "Too many files with this name are already in the folder on the PC.";
+
     // Rough shares of a tag edit's time, for progress: download, upload, copy to the trash; then the rename.
     private const double DownloadShare = 0.3;
     private const double UploadShare = 0.7;
@@ -177,6 +189,60 @@ public sealed class PlayerOperations
 
         _log.Info($"Changed the tags of '{path}'; the old copy is in the trash.");
         return true;
+    }
+
+    /// <summary>
+    /// Copies a recording to the PC (Q12). The player is only read. The PC path is built from sanitised device
+    /// names and stays inside <paramref name="pcRoot"/> (T1); a taken name gets a number, so nothing on the PC
+    /// is overwritten; the copy's size is checked, and an unfinished copy is removed.
+    /// </summary>
+    /// <param name="path">The recording on the player.</param>
+    /// <param name="pcRoot">The folder the user chose on the PC.</param>
+    /// <param name="deviceFolders">Device folder names to recreate below it, outermost first.</param>
+    /// <param name="progress">Receives the fraction copied.</param>
+    /// <returns>The file written on the PC.</returns>
+    public string Export(string path, string pcRoot, IReadOnlyList<string> deviceFolders, IProgress<double>? progress)
+    {
+        ArgumentNullException.ThrowIfNull(deviceFolders);
+        Refuse(TransferRules.CheckExport(_capability, path));
+        if (!Path.IsPathFullyQualified(pcRoot) || !Directory.Exists(pcRoot))
+        {
+            throw new TransferRefusedException(PcFolderMissing);
+        }
+
+        Refuse(ExportPaths.Check(pcRoot, deviceFolders, DevicePath.Name(path)));
+        DeviceEntry entry = Find(path) is { IsFolder: false } found ? found : throw new TransferRefusedException(NotOnPlayer);
+        string folder = ExportPaths.FolderFor(pcRoot, deviceFolders);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Refuse(HasPcSpace(folder, entry.Size) ? null : PcNoSpace);
+            foreach (string candidate in ExportPaths.Candidates(entry.Name))
+            {
+                string local = LocalPaths.Combine(folder, candidate);
+                FileStream target;
+                try
+                {
+                    target = new FileStream(local, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && (File.Exists(local) || Directory.Exists(local)))
+                {
+                    continue;
+                }
+
+                DeviceDownload.Into(_storage, path, target, entry.Size, progress);
+                _log.Info($"Exported '{path}' to the PC as '{candidate}' ({entry.Size} bytes).");
+                return local;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // PC paths stay out of the log (T6): the exception message may hold one.
+            _log.Info($"Exporting '{path}' failed on the PC side ({ex.GetType().Name}).");
+            throw new TransferRefusedException(PcWriteFailed, ex);
+        }
+
+        throw new TransferRefusedException(PcNamesTaken);
     }
 
     /// <summary>Creates a folder.</summary>
@@ -451,6 +517,20 @@ public sealed class PlayerOperations
         if (reason is not null)
         {
             throw new TransferRefusedException(reason);
+        }
+    }
+
+    // Free space on the PC drive; true when it can't be read (a network folder), as the copy then fails cleanly.
+    private static bool HasPcSpace(string folder, long size)
+    {
+        try
+        {
+            string? root = Path.GetPathRoot(folder);
+            return string.IsNullOrEmpty(root) || new DriveInfo(root).AvailableFreeSpace >= size;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return true;
         }
     }
 

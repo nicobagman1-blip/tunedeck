@@ -63,15 +63,37 @@ public sealed class PlayerOperationsTagTests : IDisposable
 
     [Theory]
     [InlineData("\\Record\\FM\\FM001.mp3")]
-    [InlineData("\\AudioBooks\\Book.mp3")]
+    [InlineData("\\AudioBooks\\Book.m4b")]
     [InlineData("\\capability_00.xml")]
-    public void ReadTags_OutsideMusicOrNotASong_Refused(string path)
+    public void ReadTags_OutsideMusicAndAudiobooksOrNotASong_Refused(string path)
     {
-        Player.AddFile("\\AudioBooks\\Book.mp3", FakeTagFiles.Song(Old));
+        Player.AddFile("\\AudioBooks\\Book.m4b", FakeTagFiles.Song(Old));
 
         Assert.Throws<TransferRefusedException>(() => _bench.Ops.ReadTags(path));
 
         Assert.Empty(_bench.Tags.Reads);
+    }
+
+    // --- Audiobooks (Q17 said step 6, Q20) -------------------------------------------------------------
+
+    [Fact]
+    public void ReadTags_Audiobook_ReturnsItsTags()
+    {
+        Player.AddFile("\\AudioBooks\\Book\\01.mp3", FakeTagFiles.Song(Old));
+
+        Assert.Equal(Old, _bench.Ops.ReadTags("\\AudioBooks\\Book\\01.mp3"));
+    }
+
+    [Fact]
+    public void EditTags_Audiobook_ReplacesItAndKeepsTheOldCopyInTheTrash()
+    {
+        const string Book = "\\AudioBooks\\Book\\01.mp3";
+        Player.AddFile(Book, FakeTagFiles.Song(Old));
+
+        Assert.True(_bench.Ops.EditTags(Book, All(New), null));
+
+        Assert.Equal(New, FakeTagFiles.TagsOf(Player.Content(Book)));
+        Assert.Equal(Book, Assert.Single(_bench.Trash.List()).OriginalPath);
     }
 
     [Fact]

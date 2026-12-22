@@ -35,6 +35,9 @@ public static class TransferRules
     /// <summary>Refusal for moving to the folder something is already in.</summary>
     public const string SameFolder = "It's already in that folder.";
 
+    /// <summary>Refusal for exporting anything but a recording.</summary>
+    public const string ExportOnlyRecordings = "Only recordings can be exported to the PC.";
+
     /// <summary>The content folders, as normalised paths, with whether files may be added to them.</summary>
     /// <param name="capability">The player's capability.</param>
     public static IReadOnlyList<(string Path, bool AllowsAdding)> Areas(DeviceCapability capability)
@@ -78,6 +81,13 @@ public static class TransferRules
         string? area = AreaOf(capability, path);
         return area is null || DevicePath.AreSame(area, path) ? OutsideAreas : null;
     }
+
+    /// <summary>Checks a file on the player may be copied to the PC (Q12: recordings only). The player is only read.</summary>
+    /// <param name="capability">The player's capability.</param>
+    /// <param name="path">Path of the file.</param>
+    public static string? CheckExport(DeviceCapability capability, string path) =>
+        CheckExisting(capability, path)
+            ?? (DevicePath.IsSameOrInside(path, ContentArea.RecordingsPath) ? null : ExportOnlyRecordings);
 
     /// <summary>Checks a file from the PC may be added to a folder (Q10: refuse what the player can't play).</summary>
     /// <param name="capability">The player's capability.</param>
@@ -186,8 +196,12 @@ public static class TransferRules
         };
     }
 
-    private static string? CheckFormat(DeviceCapability capability, string fileName)
+    /// <summary>Checks the player can play a file, by its extension (Q10).</summary>
+    /// <param name="capability">The player's capability.</param>
+    /// <param name="fileName">File name.</param>
+    public static string? CheckFormat(DeviceCapability capability, string fileName)
     {
+        ArgumentNullException.ThrowIfNull(capability);
         string extension = Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant();
         if (capability.Formats.Contains(extension, StringComparer.OrdinalIgnoreCase))
         {

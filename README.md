@@ -9,7 +9,8 @@ TuneDeck is not affiliated with Sony. "Walkman" is a trademark of Sony Group Cor
 > **Status:** early development. TuneDeck finds the player, shows what is on it, adds, deletes
 > (to a local trash, restorable for 30 days), moves and renames songs, fixes their tags, and tidies the
 > Music tab into `Artist\Album\NN - Title` with video-site noise removed, always previewed first.
-> Audiobooks and Recordings tabs and Device page warnings come next.
+> Audiobooks get the same tag editing; recordings can be exported to the PC; the Device page lists files
+> the player can't play or won't find. Polish and v1.0.0 come next.
 > See the build plan in [docs/design-log.md](docs/design-log.md) (Q16).
 
 ## Why
@@ -50,8 +51,9 @@ The real-player tests skip unless asked for. To run them, plug in the Walkman, q
 $env:TUNEDECK_PLAYER_TESTS = "1"; dotnet test --project tests/TuneDeck.Player.Tests -c Release
 ```
 
-They take about half a minute, write only to two `TD-…` test folders made for the run, remove them, and
-fail if anything else in the Music folder changed.
+They take about half a minute, write only to `TD-…` test folders made for the run (two in Music, one in
+Audiobooks), remove them, and fail if anything else in Music, Audiobooks or Recordings changed. The export
+test copies one existing recording to a temporary PC folder; the player is only read.
 
 ## Install
 

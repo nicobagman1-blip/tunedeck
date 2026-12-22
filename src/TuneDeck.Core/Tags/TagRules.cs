@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Devices;
 using TuneDeck.Core.Transfers;
@@ -22,7 +23,7 @@ public static class TagRules
     public const long MaxFileBytes = 200L * 1024 * 1024;
 
     /// <summary>Refusal for a file whose tags TuneDeck doesn't edit.</summary>
-    public const string NotEditable = "TuneDeck changes tags only on MP3 and WMA songs in the Music tab.";
+    public const string NotEditable = "TuneDeck changes tags only on MP3 and WMA files in the Music and Audiobooks tabs.";
 
     /// <summary>Refusal for a file over <see cref="MaxFileBytes"/>.</summary>
     public const string TooLarge = "This file is too large for TuneDeck to change its tags.";
@@ -41,7 +42,7 @@ public static class TagRules
         return Formats.Contains(extension, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Checks the tags of a song on the player may be read and changed.</summary>
+    /// <summary>Checks the tags of a song on the player may be read and changed: MP3 and WMA in Music and Audiobooks (Q17, Q20).</summary>
     /// <param name="capability">The player's capability.</param>
     /// <param name="path">The song's device path.</param>
     /// <returns>Null if allowed, else the reason.</returns>
@@ -53,7 +54,8 @@ public static class TagRules
             return problem;
         }
 
-        return DevicePath.IsSameOrInside(path, capability.MusicRoot) && IsEditableFormat(DevicePath.Name(path))
+        bool taggedArea = DevicePath.IsSameOrInside(path, capability.MusicRoot) || DevicePath.IsSameOrInside(path, ContentArea.AudiobooksPath);
+        return taggedArea && IsEditableFormat(DevicePath.Name(path))
             ? TransferRules.CheckAdd(capability, DevicePath.Name(path), DevicePath.Parent(path))
             : NotEditable;
     }

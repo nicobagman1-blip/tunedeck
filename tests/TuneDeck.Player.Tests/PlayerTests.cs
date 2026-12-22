@@ -142,6 +142,80 @@ public sealed class PlayerTests : IDisposable
         Assert.DoesNotContain(files, f => f.Path.Contains(PartialFiles.Prefix, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task ExportRecording_CopiesItToThePc_NumbersATakenName_AndOnlyReadsThePlayer()
+    {
+        FolderNode? found = Files(Player.Snapshot.Areas[2].Tree).FirstOrDefault();
+        Assert.SkipWhen(found is null, "The player has no recordings to export.");
+        FolderNode recording = found!;
+        string pc = Player.PcFolder("Exports");
+
+        PlayerSession.AssertDone(await Player.Run(TransferPlanner.Export(Player.Snapshot, recording, pc)));
+        PlayerSession.AssertDone(await Player.Run(TransferPlanner.Export(Player.Snapshot, recording, pc)));
+
+        string first = Path.Combine(pc, recording.Name);
+        string second = Path.Combine(pc, Path.GetFileNameWithoutExtension(recording.Name) + " (2)" + Path.GetExtension(recording.Name));
+        Assert.Equal(recording.Size, new FileInfo(first).Length);
+        Assert.Equal(File.ReadAllBytes(first), File.ReadAllBytes(second));
+        Assert.Equal(
+            Player.Use((storage, _) =>
+            {
+                using Stream source = storage.OpenRead(recording.Path);
+                using var copy = new MemoryStream();
+                source.CopyTo(copy);
+                return copy.ToArray();
+            }),
+            File.ReadAllBytes(first));
+    }
+
+    [Fact]
+    public async Task Audiobook_TagsCanBeReadAndChanged()
+    {
+        Assert.SkipWhen(Player.Snapshot.Areas[1].Tree is null, "The player has no Audiobooks folder.");
+        var before = new SongTags("Chapter 1", Player.Artist, "TD Book", 1);
+        await Player.Run([TransferPlanner.NewFolder(Player.Snapshot, ContentArea.AudiobooksPath, DevicePath.Name(Player.BooksFolder))]);
+        PlayerSession.AssertDone(await Player.Run(TransferPlanner.Add(Player.Snapshot, [Player.PcSong("01.mp3", before)], Player.BooksFolder)));
+        string path = Player.BooksFolder + "\\01.mp3";
+
+        Assert.Equal(before, Player.ReadTags(path));
+
+        var after = new SongTags("Chapter One", Player.Artist, "TD Book", 1);
+        var song = new FolderNode("01.mp3", path, IsFolder: false, Size: 0, Children: []);
+        PlayerSession.AssertDone(await Player.Run(TransferPlanner.EditTags(Player.Snapshot, song, new TagEdit(TagFields.Title, after))));
+
+        Assert.Equal(after, Player.ReadTags(path));
+    }
+
+    [Fact]
+    public void WarningScan_ListsExactlyTheFilesThePlayerCantPlayOrWontFind()
+    {
+        DeviceSnapshot snapshot = Player.Snapshot;
+        DeviceCapability capability = snapshot.Capability;
+
+        IReadOnlyList<PlayerWarning> warnings = PlayerWarnings.Scan(snapshot);
+
+        var expected = new List<string>();
+        foreach (ContentArea area in snapshot.Areas.Where(a => a.Tree is not null))
+        {
+            int areaLevels = DevicePath.Segments(area.Tree!.Path).Count;
+            foreach (FolderNode file in Files(area.Tree))
+            {
+                bool playable = capability.Formats.Contains(Path.GetExtension(file.Name).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
+                bool tooDeep = DevicePath.Segments(file.Path).Count - 1 - areaLevels > capability.MaxDepth;
+                if (!playable || tooDeep)
+                {
+                    expected.Add(file.Path);
+                }
+            }
+        }
+
+        Assert.Equal(expected.Order(StringComparer.OrdinalIgnoreCase), warnings.Where(w => !w.IsFolder).Select(w => w.Path).Order(StringComparer.OrdinalIgnoreCase));
+        Assert.All(warnings, w => Assert.False(string.IsNullOrWhiteSpace(w.Reason)));
+    }
+
+    private static IEnumerable<FolderNode> Files(FolderNode? node) =>
+        node is null ? [] : node.IsFolder ? node.Children.SelectMany(Files) : [node];
+
     // Plans a tidy-up of the input folder only, as the window does for a selected folder.
     private TidyPlan Plan()
     {

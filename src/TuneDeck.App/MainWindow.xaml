@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:transfers="clr-namespace:TuneDeck.Core.Transfers;assembly=TuneDeck.Core"
+        xmlns:browsing="clr-namespace:TuneDeck.Core.Browsing;assembly=TuneDeck.Core"
         xmlns:conv="clr-namespace:TuneDeck.App.Converters"
         xmlns:vm="clr-namespace:TuneDeck.App.ViewModels"
         Title="{Binding Title}"
@@ -31,6 +32,7 @@
         <Style x:Key="TreeItem" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <EventSetter Event="Selected" Handler="OnTreeItemSelected" />
         </Style>
 
         <Style x:Key="FieldLabel" TargetType="TextBlock">
@@ -46,18 +48,23 @@
         <DataTemplate DataType="{x:Type vm:AreaViewModel}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,8,4,8">
-                    <Button Content="Add files…" Click="OnAddFilesClick" IsEnabled="{Binding CanAdd}" Style="{StaticResource ToolButton}" />
+                    <Button Content="Add files…" Click="OnAddFilesClick" IsEnabled="{Binding CanAdd}" Style="{StaticResource ToolButton}"
+                            Visibility="{Binding AllowsAdding, Converter={StaticResource Visible}}" />
                     <Button Content="Add with tags…" Click="OnAddWithTagsClick" IsEnabled="{Binding CanAdd}" Style="{StaticResource ToolButton}"
                             Visibility="{Binding HasTags, Converter={StaticResource Visible}}" />
-                    <Button Content="New folder…" Click="OnNewFolderClick" IsEnabled="{Binding CanAdd}" Style="{StaticResource ToolButton}" />
+                    <Button Content="New folder…" Click="OnNewFolderClick" IsEnabled="{Binding CanAdd}" Style="{StaticResource ToolButton}"
+                            Visibility="{Binding AllowsAdding, Converter={StaticResource Visible}}" />
+                    <Button Content="Export to PC…" Click="OnExportClick" IsEnabled="{Binding HasItems}" Style="{StaticResource ToolButton}"
+                            Visibility="{Binding OffersExport, Converter={StaticResource Visible}}"
+                            ToolTip="Copy the selected recording or folder, or all recordings, to a folder on this PC. The player is only read." />
                     <Button Content="Rename…" Click="OnRenameClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                     <Button Content="Move to…" Click="OnMoveClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                     <Button Content="Delete" Click="OnDeleteClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                     <Button Content="Tidy up…" Click="OnTidyClick" IsEnabled="{Binding HasItems}" Style="{StaticResource ToolButton}"
-                            Visibility="{Binding HasTags, Converter={StaticResource Visible}}"
+                            Visibility="{Binding OffersTidy, Converter={StaticResource Visible}}"
                             ToolTip="Preview clean-up of names and tags, and arranging into Artist\Album folders, for the selected folder or the whole tab" />
                 </StackPanel>
-                <!-- Tag panel (Q17), Music tab only. MaxLength 250 = TagRules.MaxTextLength. -->
+                <!-- Tag panel (Q17), Music and Audiobooks. MaxLength 250 = TagRules.MaxTextLength. -->
                 <Border DockPanel.Dock="Right" Width="300" Margin="12,0,0,0" Padding="12,0,0,0" BorderThickness="1,0,0,0"
                         BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
                         Visibility="{Binding HasTags, Converter={StaticResource Visible}}">
@@ -162,7 +169,7 @@
                     Visibility="{Binding CanRetry, Converter={StaticResource Visible}}" />
         </StackPanel>
 
-        <TabControl x:Name="Tabs" Grid.Row="1" Margin="12"
+        <TabControl x:Name="Tabs" Grid.Row="1" Margin="12" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}"
                     Visibility="{Binding IsConnected, Converter={StaticResource Visible}}">
             <TabItem Header="{Binding Areas[0].Header}" Content="{Binding Areas[0]}" />
             <TabItem Header="{Binding Areas[1].Header}" Content="{Binding Areas[1]}" />
@@ -191,7 +198,7 @@
                     </Grid>
                 </DockPanel>
             </TabItem>
-            <TabItem Header="Device">
+            <TabItem Header="{Binding Device.Header, FallbackValue=Device}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <Grid DataContext="{Binding Device}" Margin="16">
                         <Grid.ColumnDefinitions>
@@ -199,6 +206,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
@@ -232,6 +240,41 @@
 
                         <TextBlock Grid.Row="6" Text="Source" Style="{StaticResource Label}" />
                         <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CapabilitySource}" Style="{StaticResource Value}" />
+
+                        <!-- Warnings (Q4): from the snapshot read on connect; Show jumps to the entry in its tab. -->
+                        <TextBlock Grid.Row="7" Text="Warnings" Style="{StaticResource Label}" />
+                        <StackPanel Grid.Row="7" Grid.Column="1">
+                            <TextBlock Text="{Binding WarningSummary}" Style="{StaticResource Value}" />
+                            <ListView ItemsSource="{Binding Warnings}" MaxHeight="320"
+                                      Visibility="{Binding HasWarnings, Converter={StaticResource Visible}}">
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Header="Tab" Width="90" DisplayMemberBinding="{Binding AreaTitle}" />
+                                        <GridViewColumn Header="Path" Width="300">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type browsing:PlayerWarning}">
+                                                    <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Header="Why" Width="340">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type browsing:PlayerWarning}">
+                                                    <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Width="80">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type browsing:PlayerWarning}">
+                                                    <Button Content="Show" Click="OnRevealClick" Padding="10,2" />
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </StackPanel>
                     </Grid>
                 </ScrollViewer>
             </TabItem>
