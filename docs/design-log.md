@@ -12,7 +12,7 @@ Sony Walkman NWZ-B172F, read from its `capability_00.xml` and over Windows Porta
 - Music lives under `\MUSIC\`, at most **6 folders deep**.
 - Other content: `\AudioBooks\`, `\Record\FM\`, `\Record\Voice\`.
 - Sony system files in the root: `Setup.exe`, `DevIcon.fil`, `DevLogo.fil`, `capability_00.xml`.
-- 1.9 GB storage. Settings (EQ, clock, radio) live in firmware and are not reachable from a PC.
+- 1.93 GB storage (1,931,083,776 bytes), which Windows shows as 1.79 GB because it counts 1 GB as 1024³ bytes. Settings (EQ, clock, radio) live in firmware and are not reachable from a PC.
 
 ## Decisions
 

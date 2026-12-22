@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NWZ-B172(F) capability file ver.1.00 -->
+
+<Devices xmlns="http://xmlns.sony.net/walkman/capability" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<FormatDescription>
+		<Version>1.2.0</Version>
+		<FormatBrand>Walkman Playback Capability</FormatBrand>
+		<Description>Describe Walkman contents playback capability</Description>
+	</FormatDescription>
+	<Device>
+		<Identification>
+			<Model>NWZ-B172(F)</Model>
+			<Manufacturer>Sony Corporation</Manufacturer>
+			<Vendor>SONY</Vendor>
+			<Brand>Walkman</Brand>
+		</Identification>
+		<Storage type="MTP" max-full="100" />
+		<PlaybackCapabilities>
+			<Audio>
+				<Format>
+					<Extension>mp3</Extension>
+					<MIME-Type>audio/mp3</MIME-Type>
+				</Format>
+			</Audio>
+			<Audio>
+				<Format>
+					<Extension>wma</Extension>
+					<MIME-Type>audio/wma</MIME-Type>
+					<MIME-Type>audio/x-ms-wma</MIME-Type>
+				</Format>
+			</Audio>
+		</PlaybackCapabilities>
+		<FileSystem>
+			<Path content-type="sound" depth="6">
+				<Target>\MUSIC\</Target>
+			</Path>
+		</FileSystem>
+		<Applications>
+			<SonyApplicationView enable="true" version="1.0" xmlns:sa="http://xmlns.sony.net/walkman/capability/Applications/SonyApplicationView">
+				<sa:ViewStyle type="TYPE1" />
+			</SonyApplicationView>
+		</Applications>
+	</Device>
+</Devices>
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
+                                                                
