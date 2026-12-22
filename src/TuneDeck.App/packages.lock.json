@@ -4,6 +4,19 @@
     "net10.0-windows7.0": {
       "tunedeck.core": {
         "type": "Project"
+      },
+      "tunedeck.device": {
+        "type": "Project",
+        "dependencies": {
+          "MediaDevices": "[2.0.0, )",
+          "TuneDeck.Core": "[0.1.0, )"
+        }
+      },
+      "MediaDevices": {
+        "type": "CentralTransitive",
+        "requested": "[2.0.0, )",
+        "resolved": "2.0.0",
+        "contentHash": "V9xdkpJ6vXulDRlmfFzliTzYty1naSsaCervJb5PFv4JHTiThpKJJ7C4xM0Mmo35O811YquDTCyv09YiBmMARw=="
       }
     },
     "net10.0-windows7.0/win-x64": {}

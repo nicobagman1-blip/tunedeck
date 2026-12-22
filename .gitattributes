@@ -3,3 +3,5 @@
 *.png binary
 *.ico binary
 *.mp3 binary
+# Real capability file from the player, kept byte for byte as a test fixture.
+tests/TuneDeck.Core.Tests/Capabilities/nwz-b172f-capability_00.xml -text

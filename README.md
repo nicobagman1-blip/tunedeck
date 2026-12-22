@@ -6,7 +6,8 @@ Add, delete, move and rename songs, fix their tags, and keep the player tidy, wi
 Built for the NWZ-B172F. Other MTP Walkmans that carry a `capability_00.xml` should work but are untested.
 TuneDeck is not affiliated with Sony. "Walkman" is a trademark of Sony Group Corporation.
 
-> **Status:** early development. The app opens, but nothing talks to the player yet.
+> **Status:** early development. TuneDeck finds the player and shows what is on it (read-only);
+> adding, deleting and moving songs come next.
 > See the build plan in [docs/design-log.md](docs/design-log.md) (Q16).
 
 ## Why
@@ -55,13 +56,15 @@ Start menu shortcut. No admin rights needed.
 **Update:** `git pull`, then run `.\install.ps1` again.
 **Roll back:** `git checkout <earlier tag>`, run `.\install.ps1`, then `git switch main`.
 **Uninstall:** delete `%LOCALAPPDATA%\Programs\TuneDeck` and the TuneDeck Start menu shortcut.
-App data (trash, logs) lives in `%LOCALAPPDATA%\TuneDeck`.
+App data (trash, logs) lives in `%LOCALAPPDATA%\TuneDeck`. If something goes wrong, the details are in
+`%LOCALAPPDATA%\TuneDeck\logs\` (one file per day).
 
 ## Project layout
 
 | Path | What |
 |---|---|
-| `src/TuneDeck.Core` | Domain logic, no UI or device code |
+| `src/TuneDeck.Core` | Domain logic and the device interfaces, no UI or device library |
+| `src/TuneDeck.Device` | Adapter over MediaDevices (MTP); the only project that references it |
 | `src/TuneDeck.App` | WPF app |
 | `tests/TuneDeck.Core.Tests` | Unit tests |
 | `docs/design-log.md` | Design decisions (Q1-Q16) |
