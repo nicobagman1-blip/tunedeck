@@ -9,6 +9,7 @@ using TuneDeck.Core.Logging;
 using TuneDeck.Core.Transfers;
 using TuneDeck.Core.Trash;
 using TuneDeck.Device;
+using TuneDeck.Tags;
 
 namespace TuneDeck.App;
 
@@ -43,12 +44,13 @@ public partial class App : Application
         var trash = new TrashStore(TrashStore.DefaultDirectory, TimeProvider.System, log);
         _ = Task.Run(trash.Purge);
         string staging = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Product.Name, "Staging");
+        _ = Task.Run(() => StagingFolder.Purge(staging, TimeProvider.System, log));
+        var tags = new AtlTagFiles();
+        PlayerOperations Operations(Core.Devices.IDeviceStorage storage, Core.Capabilities.DeviceCapability capability) =>
+            new(storage, capability, trash, staging, tags, log);
         _connection = new PlayerConnection(new MediaDeviceDiscovery(), log);
-        _queue = new TransferQueue(
-            _connection,
-            (storage, capability) => new PlayerOperations(storage, capability, trash, staging, log),
-            log);
-        var window = new MainWindow(new MainViewModel(_connection, _queue, trash, log));
+        _queue = new TransferQueue(_connection, Operations, log);
+        var window = new MainWindow(new MainViewModel(_connection, _queue, Operations, tags, trash, log));
         MainWindow = window;
         window.Show();
     }

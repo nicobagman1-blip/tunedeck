@@ -12,9 +12,11 @@ public sealed class AreaViewModel : ObservableObject
     /// <param name="allowsAdding">True if files may be added here (not Recordings).</param>
     /// <param name="expanded">Paths of expanded folders, kept across re-reads.</param>
     /// <param name="selectedPath">Path selected before a re-read, to select again.</param>
-    public AreaViewModel(ContentArea area, bool allowsAdding, ISet<string> expanded, string? selectedPath)
+    /// <param name="tags">The tag panel, for the Music tab only.</param>
+    public AreaViewModel(ContentArea area, bool allowsAdding, ISet<string> expanded, string? selectedPath, TagPanelViewModel? tags = null)
     {
         ArgumentNullException.ThrowIfNull(area);
+        Tags = tags;
         Title = area.Title;
         Header = area.Tree is null ? area.Title : $"{area.Title} ({area.Tree.FileCount})";
         RootPath = area.Tree?.Path;
@@ -29,6 +31,8 @@ public sealed class AreaViewModel : ObservableObject
             again.IsSelected = true;
             _selected = again;
         }
+
+        _ = Tags?.ShowAsync(_selected?.Node);
     }
 
     /// <summary>Tab title without the count.</summary>
@@ -58,6 +62,12 @@ public sealed class AreaViewModel : ObservableObject
     /// <summary>True if files and folders may be added here.</summary>
     public bool CanAdd { get; }
 
+    /// <summary>The tag panel; null outside the Music tab.</summary>
+    public TagPanelViewModel? Tags { get; }
+
+    /// <summary>True when the tab offers tag editing.</summary>
+    public bool HasTags => Tags is not null;
+
     /// <summary>The selected file or folder.</summary>
     public NodeViewModel? Selected
     {
@@ -68,6 +78,7 @@ public sealed class AreaViewModel : ObservableObject
             {
                 Raise(nameof(HasSelection));
                 Raise(nameof(TargetFolder));
+                _ = Tags?.ShowAsync(value?.Node);
             }
         }
     }

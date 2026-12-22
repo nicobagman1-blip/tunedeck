@@ -34,6 +34,18 @@ mitigations for T1, T4 and T5 implemented and reviewed in step 3 (see the status
   player by unplugging mid-copy (ADR 0006).
 - **T6:** queue and trash log device paths and file names only, never full PC paths.
 
+## Status (step 4)
+- **T3:** tags are parsed only on staging copies of files up to 200 MB, inside error handling; any library
+  error is a refusal with a fixed message. Text fields are cleaned and capped at 250 characters, track
+  numbers at 1-999, when shown and when written. Tests: `AtlTagFilesTests` (malformed and oversized
+  fixtures), `TagRulesTests`, `PlayerOperationsTagTests` (ADR 0007).
+- **T4:** an on-device tag edit replaces the song only after the new copy is verified and the old one is in
+  the trash; each failure step is tested against the fake player.
+- **T6:** tag contents are never logged; `TagException` messages are fixed texts. Tests check the log after
+  an edit and that library errors don't carry tag text.
+- **T7:** ATL.NET 8.1.0 (MIT) and its dependency Ude.NetStandard 1.2.0 (MPL-1.1, archived, no known
+  vulnerabilities) are pinned by the lockfiles; CI's vulnerable-package check covers both.
+
 ## Out of scope
 - Malware already running as the user: it can change the player without TuneDeck.
 - Physical access to the player.

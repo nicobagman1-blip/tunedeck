@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using TuneDeck.Core;
 using TuneDeck.Core.Browsing;
+using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Devices;
 using TuneDeck.Core.Logging;
+using TuneDeck.Core.Tags;
 using TuneDeck.Core.Transfers;
 using TuneDeck.Core.Trash;
 
@@ -33,19 +35,30 @@ public sealed class MainViewModel : ObservableObject
     private readonly HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
     private readonly PlayerConnection _connection;
     private readonly TransferQueue _queue;
+    private readonly Func<IDeviceStorage, DeviceCapability, PlayerOperations> _operations;
     private readonly IAppLog _log;
     private readonly SynchronizationContext _ui;
 
     /// <summary>Creates the view model on the UI thread.</summary>
     /// <param name="connection">Tracks the connected player.</param>
     /// <param name="queue">Runs changes to the player.</param>
+    /// <param name="operations">Makes the operations for the player's storage, for reading tags.</param>
+    /// <param name="tagFiles">Reads tags of files on the PC, for "Add with tags".</param>
     /// <param name="trash">The local trash.</param>
     /// <param name="log">Where device errors are recorded.</param>
-    public MainViewModel(PlayerConnection connection, TransferQueue queue, TrashStore trash, IAppLog log)
+    public MainViewModel(
+        PlayerConnection connection,
+        TransferQueue queue,
+        Func<IDeviceStorage, DeviceCapability, PlayerOperations> operations,
+        ITagFiles tagFiles,
+        TrashStore trash,
+        IAppLog log)
     {
         ArgumentNullException.ThrowIfNull(queue);
         _connection = connection;
         _queue = queue;
+        _operations = operations;
+        TagFiles = tagFiles;
         _log = log;
         _ui = SynchronizationContext.Current ?? throw new InvalidOperationException("Create the view model on the UI thread.");
         Trash = new TrashViewModel(trash, log);
@@ -105,6 +118,12 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>True when the queue panel has something to show.</summary>
     public bool HasTransfers => Transfers.Count > 0;
 
+    /// <summary>Reads tags of files on the PC (read-only), for "Add with tags".</summary>
+    public ITagFiles TagFiles { get; }
+
+    /// <summary>The log, for dialogs that read files.</summary>
+    public IAppLog Log => _log;
+
     /// <summary>The playable formats, for the "Add files" dialog filter; empty when no player is connected.</summary>
     public IReadOnlyList<string> Formats => _shown?.Capability.Formats ?? [];
 
@@ -113,6 +132,69 @@ public sealed class MainViewModel : ObservableObject
     /// <param name="targetFolder">Folder on the player.</param>
     public void Add(IEnumerable<string> localPaths, string targetFolder) =>
         Plan(player => TransferPlanner.Add(player, localPaths, targetFolder));
+
+    /// <summary>Queues adding files with their tags changed first.</summary>
+    /// <param name="files">Files on the PC, each with its tag change or null.</param>
+    /// <param name="targetFolder">Folder on the player.</param>
+    public void AddWithTags(IReadOnlyList<(string File, TagEdit? Edit)> files, string targetFolder) =>
+        Plan(player => TransferPlanner.AddWithTags(player, files, targetFolder));
+
+    /// <summary>Queues a tag change for a song, or for every song directly in a folder.</summary>
+    /// <param name="node">A song or a folder.</param>
+    /// <param name="edit">The change.</param>
+    public void EditTags(FolderNode node, TagEdit edit) => Plan(player => TransferPlanner.EditTags(player, node, edit));
+
+    /// <summary>
+    /// Reads a song's tags from the player off the UI thread. Never throws: problems come back as a
+    /// user-facing text, with details in the log only (A10).
+    /// </summary>
+    /// <param name="song">The song.</param>
+    /// <param name="cancel">Cancelled when another node is selected.</param>
+    public async Task<TagReadResult> ReadTagsAsync(FolderNode song, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(song);
+        if (_shown is not { } player)
+        {
+            return new TagReadResult(null, TransferQueue.DeviceFailed);
+        }
+
+        try
+        {
+            SongTags tags = await Task.Run(
+                () =>
+                {
+                    SongTags? read = null;
+                    _connection.Use(player.Device.Id, (storage, capability) =>
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        read = _operations(storage, capability).ReadTags(song.Path);
+                    });
+                    return read!;
+                },
+                cancel).ConfigureAwait(true);
+            return new TagReadResult(tags, null);
+        }
+        catch (OperationCanceledException)
+        {
+            return new TagReadResult(null, null);
+        }
+        catch (TransferRefusedException ex)
+        {
+            return new TagReadResult(null, ex.Message);
+        }
+        catch (DeviceException ex)
+        {
+            _log.Failure($"Reading the tags of '{song.Path}' failed.", ex);
+            return new TagReadResult(null, TransferQueue.DeviceFailed);
+        }
+#pragma warning disable CA1031 // Top of a background read started by a click: any error is reported, never thrown at the UI.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            _log.Failure($"Reading the tags of '{song.Path}' failed unexpectedly.", ex);
+            return new TagReadResult(null, TransferQueue.UnexpectedFailure);
+        }
+    }
 
     /// <summary>Queues creating a folder.</summary>
     /// <param name="parent">Folder to create it in.</param>
@@ -230,14 +312,25 @@ public sealed class MainViewModel : ObservableObject
         _shown = snapshot;
         Title = Product.WindowTitle(snapshot.Device.FriendlyName);
         IReadOnlyList<(string Path, bool AllowsAdding)> rules = TransferRules.Areas(snapshot.Capability);
+        foreach (AreaViewModel old in Areas)
+        {
+            old.Tags?.Cancel();
+        }
+
         Areas = snapshot.Areas
-            .Select((a, i) => new AreaViewModel(a, rules[i].AllowsAdding, _expanded, selected))
+            .Select((a, i) => new AreaViewModel(a, rules[i].AllowsAdding, _expanded, selected, TagPanelFor(snapshot, a)))
             .ToList();
         Raise(nameof(Formats));
         Device = new DeviceViewModel(snapshot);
         CanRetry = false;
         IsConnected = true;
     }
+
+    // Tags are edited in the Music tab only (Q17).
+    private TagPanelViewModel? TagPanelFor(DeviceSnapshot snapshot, ContentArea area) =>
+        area.Tree is not null && DevicePath.AreSame(area.Path, snapshot.Capability.MusicRoot)
+            ? new TagPanelViewModel(ReadTagsAsync, EditTags)
+            : null;
 
     private void Plan(Func<DeviceSnapshot, IReadOnlyList<TransferItem>> plan)
     {
@@ -276,6 +369,11 @@ public sealed class MainViewModel : ObservableObject
 
     private void ShowEmpty(string title, string message, bool canRetry)
     {
+        foreach (AreaViewModel old in Areas)
+        {
+            old.Tags?.Cancel();
+        }
+
         _shown = null;
         Title = Product.WindowTitle(null);
         IsConnected = false;

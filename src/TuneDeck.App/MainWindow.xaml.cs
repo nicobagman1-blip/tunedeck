@@ -11,6 +11,7 @@ using Microsoft.Win32;
 using TuneDeck.App.Dialogs;
 using TuneDeck.App.ViewModels;
 using TuneDeck.Core;
+using TuneDeck.Core.Tags;
 using TuneDeck.Core.Trash;
 
 namespace TuneDeck.App;
@@ -142,6 +143,57 @@ public partial class MainWindow : Window
         {
             _viewModel.Add(dialog.FileNames, target);
         }
+    }
+
+    private void OnAddWithTagsClick(object sender, RoutedEventArgs e)
+    {
+        if (AreaOf(sender) is not { CanAdd: true, HasTags: true, TargetFolder: { } target })
+        {
+            return;
+        }
+
+        string patterns = string.Join(";", TagRules.Formats.Select(f => "*." + f));
+        var dialog = new OpenFileDialog
+        {
+            Title = $"Add files with tags to {target}",
+            Multiselect = true,
+            Filter = $"Songs ({patterns})|{patterns}",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        var editor = new AddWithTagsWindow(dialog.FileNames, target, _viewModel.TagFiles, _viewModel.Log) { Owner = this };
+        if (editor.ShowDialog() == true)
+        {
+            _viewModel.AddWithTags(editor.Result, target);
+        }
+    }
+
+    private void OnSaveTagsClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not TagPanelViewModel panel || !panel.CanSave)
+        {
+            return;
+        }
+
+        if (panel.Mode == TagPanelMode.Folder)
+        {
+            MessageBoxResult answer = MessageBox.Show(
+                this,
+                $"Change the tags of {panel.FolderSongs} song(s) in {panel.Heading}?\n\nThe player can't change files in place, so TuneDeck copies each song to this PC, changes it, uploads it again, and moves the old copy to the trash for {TrashStore.RetentionDays} days.",
+                "Change tags",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
+        panel.Save();
     }
 
     private void OnNewFolderClick(object sender, RoutedEventArgs e)

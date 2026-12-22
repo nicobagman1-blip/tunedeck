@@ -2,6 +2,11 @@
   "version": 2,
   "dependencies": {
     "net10.0-windows7.0": {
+      "Ude.NetStandard": {
+        "type": "Transitive",
+        "resolved": "1.2.0",
+        "contentHash": "zRWpPAxBg3lNdm4UiKixTe+DFPoNid9CILggTCy/0WR2WKETe17kTWhiiIpLB2k5IEgnvA0QLfKlvd6Tvu0pzA=="
+      },
       "tunedeck.core": {
         "type": "Project"
       },
@@ -12,11 +17,27 @@
           "TuneDeck.Core": "[0.1.0, )"
         }
       },
+      "tunedeck.tags": {
+        "type": "Project",
+        "dependencies": {
+          "TuneDeck.Core": "[0.1.0, )",
+          "z440.atl.core": "[8.1.0, )"
+        }
+      },
       "MediaDevices": {
         "type": "CentralTransitive",
         "requested": "[2.0.0, )",
         "resolved": "2.0.0",
         "contentHash": "V9xdkpJ6vXulDRlmfFzliTzYty1naSsaCervJb5PFv4JHTiThpKJJ7C4xM0Mmo35O811YquDTCyv09YiBmMARw=="
+      },
+      "z440.atl.core": {
+        "type": "CentralTransitive",
+        "requested": "[8.1.0, )",
+        "resolved": "8.1.0",
+        "contentHash": "3IUcigiKKJg00U1PKj52RY1GbUtKqc8pzxIo7fYcoZqjh8AjVOALKt9TpKEq3Nv6LKQFiBg90dnMf6sEA5zm0Q==",
+        "dependencies": {
+          "Ude.NetStandard": "1.2.0"
+        }
       }
     },
     "net10.0-windows7.0/win-x64": {}

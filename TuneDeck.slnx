@@ -3,9 +3,11 @@
     <Project Path="src/TuneDeck.App/TuneDeck.App.csproj" />
     <Project Path="src/TuneDeck.Core/TuneDeck.Core.csproj" />
     <Project Path="src/TuneDeck.Device/TuneDeck.Device.csproj" />
+    <Project Path="src/TuneDeck.Tags/TuneDeck.Tags.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TuneDeck.Core.Tests/TuneDeck.Core.Tests.csproj" />
     <Project Path="tests/TuneDeck.Device.Tests/TuneDeck.Device.Tests.csproj" />
+    <Project Path="tests/TuneDeck.Tags.Tests/TuneDeck.Tags.Tests.csproj" />
   </Folder>
 </Solution>

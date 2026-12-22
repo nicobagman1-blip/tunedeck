@@ -86,3 +86,15 @@ Releases are git tags plus CHANGELOG entries; binaries on GitHub Releases only w
 The device is reached through an interface with a fake for unit tests (CI has no Walkman).
 Each step that touches the device also has a manual checklist run against the real player.
 Why: read-only until step 3, so nothing on the player can be harmed while the basics are built.
+
+**Q17 Tag editing details** (step 4, decided 2026-12-22).
+- Fields: title, artist, album, track number. Other tags in a file are kept as they are.
+- A song's tags are read only when it is selected (one download of a few MB), not for every song on connect.
+- One edit covers the selected song, or artist and album for every MP3/WMA directly in the selected folder;
+  no multi-select in the tree. On add, "Add with tags…" lists the chosen files in one editable table;
+  drag-and-drop and "Add files" stay as they are.
+- Tags are edited in the Music tab only; Audiobooks and Recordings come in step 6.
+- ATL.NET's dependency Ude.NetStandard (MPL-1.1/GPL-2.0/LGPL-2.1, archived) is accepted under MPL-1.1.
+Why: the four fields drive auto-arrange (Q9); reading every song on connect would cost minutes of USB
+traffic each time; a folder edit covers the common "fix an album" case without custom tree selection.
+See ADR 0007.

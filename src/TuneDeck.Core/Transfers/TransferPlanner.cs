@@ -1,5 +1,6 @@
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Devices;
+using TuneDeck.Core.Tags;
 using TuneDeck.Core.Trash;
 
 namespace TuneDeck.Core.Transfers;
@@ -18,6 +19,9 @@ public static class TransferPlanner
 
     /// <summary>Refusal for files past <see cref="MaxFilesPerAdd"/>.</summary>
     public const string TooMany = "Too many files at once. Add them in smaller batches.";
+
+    /// <summary>Refusal for a folder edit when the folder holds no song whose tags TuneDeck edits.</summary>
+    public const string NoSongsInFolder = "There are no MP3 or WMA songs directly in this folder.";
 
     private static readonly EnumerationOptions FolderScan = new()
     {
@@ -76,6 +80,63 @@ public static class TransferPlanner
         }
 
         return items;
+    }
+
+    /// <summary>
+    /// Plans adding chosen files with their tags changed first ("Add with tags", Q17). A file without an
+    /// edit is added as it is.
+    /// </summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="files">Files on the PC, each with its tag change or null.</param>
+    /// <param name="targetFolder">Folder on the player.</param>
+    public static IReadOnlyList<TransferItem> AddWithTags(DeviceSnapshot player, IEnumerable<(string File, TagEdit? Edit)> files, string targetFolder)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(files);
+        List<TransferItem> items = [];
+        foreach ((string file, TagEdit? edit) in files.Take(MaxFilesPerAdd))
+        {
+            string name = Path.GetFileName(file);
+            string title = $"Add {name} to {targetFolder}";
+            string? problem = TransferRules.CheckAdd(player.Capability, name, targetFolder)
+                ?? (edit is null || TagRules.IsEditableFormat(name) ? null : TagRules.NotEditable);
+            items.Add(problem is not null
+                ? TransferItem.Refusal(title, player.Device.Id, problem)
+                : edit is null
+                    ? TransferItem.Planned(title, player.Device.Id, (ops, progress, _) => ops.AddFile(file, targetFolder, progress))
+                    : TransferItem.Planned(title + " with new tags", player.Device.Id, (ops, progress, _) => ops.AddFileWithTags(file, targetFolder, edit, progress)));
+        }
+
+        return items;
+    }
+
+    /// <summary>
+    /// Plans a tag change (Q17): for a song, that song; for a folder, every MP3 or WMA song directly inside it,
+    /// one queue item each, so one damaged file only skips itself.
+    /// </summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="node">A song, or a folder.</param>
+    /// <param name="edit">The tag change.</param>
+    public static IReadOnlyList<TransferItem> EditTags(DeviceSnapshot player, FolderNode node, TagEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(node);
+        ArgumentNullException.ThrowIfNull(edit);
+        List<FolderNode> songs = node.IsFolder
+            ? node.Children.Where(c => !c.IsFolder && TagRules.IsEditableFormat(c.Name)).ToList()
+            : [node];
+        if (songs.Count == 0)
+        {
+            return [TransferItem.Refusal($"Change tags in {node.Path}", player.Device.Id, NoSongsInFolder)];
+        }
+
+        return songs
+            .Select(song => Plan(
+                player,
+                $"Change tags of {song.Path}",
+                TagRules.CheckOnPlayer(player.Capability, song.Path) ?? TagRules.CheckSize(song.Size),
+                (ops, progress, _) => ops.EditTags(song.Path, edit, progress)))
+            .ToList();
     }
 
     /// <summary>Plans creating a folder.</summary>

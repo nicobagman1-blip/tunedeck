@@ -33,6 +33,11 @@
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
         </Style>
 
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Margin" Value="0,8,0,2" />
+        </Style>
+
         <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="Padding" Value="10,4" />
@@ -42,11 +47,46 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,8,4,8">
                     <Button Content="Add files…" Click="OnAddFilesClick" IsEnabled="{Binding CanAdd}" Style="{StaticResource ToolButton}" />
+                    <Button Content="Add with tags…" Click="OnAddWithTagsClick" IsEnabled="{Binding CanAdd}" Style="{StaticResource ToolButton}"
+                            Visibility="{Binding HasTags, Converter={StaticResource Visible}}" />
                     <Button Content="New folder…" Click="OnNewFolderClick" IsEnabled="{Binding CanAdd}" Style="{StaticResource ToolButton}" />
                     <Button Content="Rename…" Click="OnRenameClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                     <Button Content="Move to…" Click="OnMoveClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                     <Button Content="Delete" Click="OnDeleteClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                 </StackPanel>
+                <!-- Tag panel (Q17), Music tab only. MaxLength 250 = TagRules.MaxTextLength. -->
+                <Border DockPanel.Dock="Right" Width="300" Margin="12,0,0,0" Padding="12,0,0,0" BorderThickness="1,0,0,0"
+                        BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
+                        Visibility="{Binding HasTags, Converter={StaticResource Visible}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel DataContext="{Binding Tags}">
+                            <TextBlock Text="Tags" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding Heading}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Heading}" Opacity="0.8" Margin="0,0,0,8" />
+                            <ProgressBar Height="4" IsIndeterminate="True" Margin="0,4,0,8"
+                                         Visibility="{Binding IsReading, Converter={StaticResource Visible}}" />
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.8"
+                                       Visibility="{Binding HasMessage, Converter={StaticResource Visible}}" />
+                            <StackPanel Visibility="{Binding ShowFields, Converter={StaticResource Visible}}">
+                                <StackPanel Visibility="{Binding IsSong, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="Title" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="250" />
+                                </StackPanel>
+                                <TextBlock Text="Artist" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Artist, UpdateSourceTrigger=PropertyChanged}" MaxLength="250" />
+                                <TextBlock Text="Album" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Album, UpdateSourceTrigger=PropertyChanged}" MaxLength="250" />
+                                <StackPanel Visibility="{Binding IsSong, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="Track number" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding TrackNumber, UpdateSourceTrigger=PropertyChanged}" Width="80" HorizontalAlignment="Left" MaxLength="3" />
+                                    <TextBlock Text="{Binding TrackError}" TextWrapping="Wrap" Opacity="0.8" FontSize="11" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <Button Content="{Binding SaveText}" IsEnabled="{Binding CanSave}" Click="OnSaveTagsClick"
+                                        HorizontalAlignment="Left" Padding="10,4" Margin="0,16,0,8" />
+                                <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Opacity="0.7" FontSize="11" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
                 <Grid AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" Background="Transparent">
                     <TreeView ItemsSource="{Binding Items}" BorderThickness="0" AllowDrop="True"
                               ItemContainerStyle="{StaticResource TreeItem}"

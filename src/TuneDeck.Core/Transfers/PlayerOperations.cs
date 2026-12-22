@@ -2,16 +2,18 @@ using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Devices;
 using TuneDeck.Core.Logging;
+using TuneDeck.Core.Tags;
 using TuneDeck.Core.Trash;
 
 namespace TuneDeck.Core.Transfers;
 
 /// <summary>
-/// The changes TuneDeck makes to the player (ADR 0004). Each one re-checks the rules against the live
-/// device first and throws <see cref="TransferRefusedException"/> before touching anything it may not do.
-/// Device failures surface as <see cref="DeviceException"/> and leave nothing half-done that matters:
-/// an upload is renamed only once complete and verified, and a file is deleted only after a verified copy
-/// exists (in the trash, or at the move's target).
+/// The changes TuneDeck makes to the player (ADR 0004), and reading a song's tags. Each one re-checks the
+/// rules against the live device first and throws <see cref="TransferRefusedException"/> before touching
+/// anything it may not do. Device failures surface as <see cref="DeviceException"/> and leave nothing
+/// half-done that matters: an upload is renamed only once complete and verified, and a file is deleted only
+/// after a verified copy exists (in the trash, or at the move's target). Copies in transit and tag edits
+/// live in a staging folder on the PC; the user's own files are only ever read (ADR 0007).
 /// </summary>
 public sealed class PlayerOperations
 {
@@ -33,29 +35,38 @@ public sealed class PlayerOperations
     /// <summary>Refusal for a trash copy that does not match its record.</summary>
     public const string TrashDamaged = "The copy in the trash is missing or damaged.";
 
+    // Rough shares of a tag edit's time, for progress: download, upload, copy to the trash; then the rename.
+    private const double DownloadShare = 0.3;
+    private const double UploadShare = 0.7;
+    private const double TrashShare = 0.95;
+
     private readonly IDeviceStorage _storage;
     private readonly DeviceCapability _capability;
     private readonly TrashStore _trash;
     private readonly string _staging;
+    private readonly ITagFiles _tags;
     private readonly IAppLog _log;
 
     /// <summary>Creates the operations for one opened player.</summary>
     /// <param name="storage">The opened storage.</param>
     /// <param name="capability">The player's capability.</param>
     /// <param name="trash">Where deleted files go.</param>
-    /// <param name="stagingFolder">Local folder for copies in transit during a move; created when needed.</param>
-    /// <param name="log">Where changes are recorded (device paths and file names only, T6).</param>
-    public PlayerOperations(IDeviceStorage storage, DeviceCapability capability, TrashStore trash, string stagingFolder, IAppLog log)
+    /// <param name="stagingFolder">Local folder for copies in transit (moves, tag edits); created when needed.</param>
+    /// <param name="tags">Reads and writes tags of local copies.</param>
+    /// <param name="log">Where changes are recorded (device paths and file names only, never tag contents, T6).</param>
+    public PlayerOperations(IDeviceStorage storage, DeviceCapability capability, TrashStore trash, string stagingFolder, ITagFiles tags, IAppLog log)
     {
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(capability);
         ArgumentNullException.ThrowIfNull(trash);
         ArgumentException.ThrowIfNullOrEmpty(stagingFolder);
+        ArgumentNullException.ThrowIfNull(tags);
         ArgumentNullException.ThrowIfNull(log);
         _storage = storage;
         _capability = capability;
         _trash = trash;
         _staging = stagingFolder;
+        _tags = tags;
         _log = log;
     }
 
@@ -67,14 +78,101 @@ public sealed class PlayerOperations
     {
         string name = Path.GetFileName(localPath);
         Refuse(TransferRules.CheckAdd(_capability, name, targetFolder));
-        using FileStream source = OpenLocal(localPath);
-        using (_storage.AllowWrites())
+        AddLocal(localPath, name, targetFolder, progress);
+    }
+
+    /// <summary>
+    /// Adds a file from the PC with changed tags (Q8). The tags are written to a staging copy, which is
+    /// uploaded; the file on the PC is only read.
+    /// </summary>
+    /// <param name="localPath">The file on the PC.</param>
+    /// <param name="targetFolder">Folder on the player.</param>
+    /// <param name="edit">The tag change.</param>
+    /// <param name="progress">Receives the fraction copied.</param>
+    public void AddFileWithTags(string localPath, string targetFolder, TagEdit edit, IProgress<double>? progress)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        string name = Path.GetFileName(localPath);
+        Refuse(TransferRules.CheckAdd(_capability, name, targetFolder));
+        Refuse(TagRules.IsEditableFormat(name) ? null : TagRules.NotEditable);
+        using StagingFolder staging = StagingFolder.Create(_staging, _log);
+        string copy = staging.FileFor(name);
+        using (FileStream source = OpenLocal(localPath))
         {
-            string folder = EnsureFolder(targetFolder);
-            Upload(source, folder, name, progress);
+            Refuse(TagRules.CheckSize(source.Length));
+            using var target = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            source.CopyTo(target);
         }
 
-        _log.Info($"Added '{name}' to '{targetFolder}' ({source.Length} bytes).");
+        bool changed = ApplyTags(copy, name, edit);
+        AddLocal(copy, name, targetFolder, progress);
+        _log.Info(changed ? $"Tags of '{name}' were changed before adding." : $"Tags of '{name}' were already as asked.");
+    }
+
+    /// <summary>Reads the tags of a song on the player from a staging copy.</summary>
+    /// <param name="path">The song on the player.</param>
+    /// <returns>The tags, cleaned and capped (T3).</returns>
+    public SongTags ReadTags(string path)
+    {
+        Refuse(TagRules.CheckOnPlayer(_capability, path));
+        DeviceEntry entry = FindSong(path);
+        using StagingFolder staging = StagingFolder.Create(_staging, _log);
+        string copy = staging.FileFor(entry.Name);
+        DeviceDownload.ToFile(_storage, path, copy, entry.Size);
+        return ReadTagFile(copy, entry.Name);
+    }
+
+    /// <summary>
+    /// Changes the tags of a song on the player (Q8). MTP can't change a file in place, so: copy it to
+    /// staging, write the tags there, upload under the temporary name, verify the size, move the old copy to
+    /// the trash, and only then give the new copy the song's name. Whatever step fails, the song stays
+    /// playable on the player or restorable from the trash; a temporary copy left behind is removed on the
+    /// next connect (ADR 0007).
+    /// </summary>
+    /// <param name="path">The song on the player.</param>
+    /// <param name="edit">The tag change.</param>
+    /// <param name="progress">Receives the fraction done.</param>
+    /// <returns>False if the tags were already as asked, so nothing was changed.</returns>
+    public bool EditTags(string path, TagEdit edit, IProgress<double>? progress)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        Refuse(TagRules.CheckOnPlayer(_capability, path));
+        using StagingFolder staging = StagingFolder.Create(_staging, _log);
+        using (_storage.AllowWrites())
+        {
+            DeviceEntry entry = FindSong(path);
+            string copy = staging.FileFor(entry.Name);
+            DeviceDownload.ToFile(_storage, path, copy, entry.Size);
+            progress?.Report(DownloadShare);
+            if (!ApplyTags(copy, entry.Name, edit))
+            {
+                _log.Info($"Tags of '{path}' were already as asked; nothing changed.");
+                return false;
+            }
+
+            string folder = DevicePath.Parent(path);
+            string temp;
+            using (var source = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                temp = UploadToTemp(source, folder, entry.Name, new PartProgress(progress, DownloadShare, UploadShare));
+            }
+
+            try
+            {
+                _trash.MoveToTrash(_storage, path, entry.Size);
+            }
+            catch
+            {
+                TryDelete(temp);
+                throw;
+            }
+
+            progress?.Report(TrashShare);
+            _storage.Rename(temp, entry.Name);
+        }
+
+        _log.Info($"Changed the tags of '{path}'; the old copy is in the trash.");
+        return true;
     }
 
     /// <summary>Creates a folder.</summary>
@@ -237,10 +335,74 @@ public sealed class PlayerOperations
         }
     }
 
+    private void AddLocal(string sourcePath, string name, string targetFolder, IProgress<double>? progress)
+    {
+        using FileStream source = OpenLocal(sourcePath);
+        using (_storage.AllowWrites())
+        {
+            string folder = EnsureFolder(targetFolder);
+            Upload(source, folder, name, progress);
+        }
+
+        _log.Info($"Added '{name}' to '{targetFolder}' ({source.Length} bytes).");
+    }
+
+    // The song as the player lists it now; refused if it has gone, is a folder, or is too large to parse (T3).
+    private DeviceEntry FindSong(string path)
+    {
+        DeviceEntry entry = Find(path) is { IsFolder: false } found ? found : throw new TransferRefusedException(NotOnPlayer);
+        Refuse(TagRules.CheckSize(entry.Size));
+        return entry;
+    }
+
+    private SongTags ReadTagFile(string copy, string name)
+    {
+        try
+        {
+            return TagRules.Clean(_tags.Read(copy));
+        }
+        catch (TagException ex)
+        {
+            _log.Failure($"Tags of '{name}' could not be read.", ex);
+            throw new TransferRefusedException(TagRules.Unreadable, ex);
+        }
+    }
+
+    // Writes the edit to a staging copy; false if the tags already match it.
+    private bool ApplyTags(string copy, string name, TagEdit edit)
+    {
+        SongTags current = ReadTagFile(copy, name);
+        SongTags wanted = edit.ApplyTo(current);
+        if (wanted == current)
+        {
+            return false;
+        }
+
+        File.SetAttributes(copy, File.GetAttributes(copy) & ~FileAttributes.ReadOnly);
+        try
+        {
+            _tags.Write(copy, wanted);
+        }
+        catch (TagException ex)
+        {
+            _log.Failure($"Tags of '{name}' could not be written.", ex);
+            throw new TransferRefusedException(TagRules.Unreadable, ex);
+        }
+
+        return true;
+    }
+
     // Upload under a temporary name, check the size the player reports, then give it its real name (T5).
     private void Upload(Stream source, string folder, string name, IProgress<double>? progress)
     {
         RequireFree(folder, name);
+        string temp = UploadToTemp(source, folder, name, progress);
+        _storage.Rename(temp, name);
+    }
+
+    // The upload itself: on any device failure the unfinished copy is removed (or left for the next connect).
+    private string UploadToTemp(Stream source, string folder, string name, IProgress<double>? progress)
+    {
         if (_storage.GetSpace().FreeBytes < source.Length)
         {
             throw new TransferRefusedException(NoSpace);
@@ -268,7 +430,7 @@ public sealed class PlayerOperations
             throw;
         }
 
-        _storage.Rename(temp, name);
+        return temp;
     }
 
     private void TryDelete(string path)
@@ -289,23 +451,15 @@ public sealed class PlayerOperations
 
     private void MoveFile(string path, long size, string targetFolder, IProgress<double>? progress)
     {
-        string folder = Path.Combine(_staging, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        try
+        using StagingFolder staging = StagingFolder.Create(_staging, _log);
+        string copy = staging.FileFor(DevicePath.Name(path));
+        DeviceDownload.ToFile(_storage, path, copy, size);
+        using (var source = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            string copy = LocalPaths.Combine(folder, DevicePath.Name(path));
-            DeviceDownload.ToFile(_storage, path, copy, size);
-            using (var source = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                Upload(source, targetFolder, DevicePath.Name(path), progress);
-            }
+            Upload(source, targetFolder, DevicePath.Name(path), progress);
+        }
 
-            _storage.DeleteFile(path);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        _storage.DeleteFile(path);
     }
 
     private void MoveFolder(string path, FolderContents contents, string targetFolder, IProgress<double>? progress, CancellationToken cancel)
@@ -455,6 +609,12 @@ public sealed class PlayerOperations
                 }
             }
         }
+    }
+
+    // Maps an upload's 0..1 onto part of a longer operation's progress.
+    private sealed class PartProgress(IProgress<double>? outer, double from, double to) : IProgress<double>
+    {
+        public void Report(double value) => outer?.Report(from + ((to - from) * value));
     }
 
     // Folders are listed deepest first, so they can be removed in order once emptied.

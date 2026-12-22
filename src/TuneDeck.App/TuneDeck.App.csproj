@@ -13,5 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="..\TuneDeck.Core\TuneDeck.Core.csproj" />
     <ProjectReference Include="..\TuneDeck.Device\TuneDeck.Device.csproj" />
+    <ProjectReference Include="..\TuneDeck.Tags\TuneDeck.Tags.csproj" />
   </ItemGroup>
 </Project>
