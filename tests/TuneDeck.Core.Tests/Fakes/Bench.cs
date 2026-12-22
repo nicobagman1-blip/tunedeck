@@ -31,7 +31,12 @@ public sealed class Bench : IDisposable
 
     public string Staging => Path.Combine(Root, "Staging");
 
-    public PlayerOperations Ops => new(Player, Capability, Trash, Staging, Log);
+    public FakeTagFiles Tags { get; } = new();
+
+    public PlayerOperations Ops => new(Player, Capability, Trash, Staging, Tags, Log);
+
+    /// <summary>True when no staging copy is left behind.</summary>
+    public bool StagingIsEmpty => !Directory.Exists(Staging) || !Directory.EnumerateFileSystemEntries(Staging).Any();
 
     /// <summary>Creates a file on the "PC" with recognisable content.</summary>
     public string PcFile(string name, int size = 4000)

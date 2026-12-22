@@ -6,6 +6,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Tag editing (step 4, ADR 0007): the Music tab shows the selected song's title, artist, album and track
+  number, read from the player; saving replaces the song through a round trip (copy, edit, upload under a
+  temporary name, verify, old copy to the trash, rename). Selecting a folder sets artist and album for
+  every song in it. "Add with tags…" lets the tags of chosen files be fixed before they are added; the
+  files on the PC are never changed.
+- `src/TuneDeck.Tags`: adapter over ATL.NET 8.1.0 (MIT) behind `ITagFiles`; MP3 tags are written as ID3v2.3.
+  ATL.NET brings Ude.NetStandard 1.2.0 (MPL-1.1), listed in `THIRD-PARTY-NOTICES.md`.
+- Malformed or oversized tags are refused or capped, never a crash; tag contents are never logged.
+- Staging folders left by a crash are removed at start.
 - Change what is on the player (step 3): add files and folders (drag from Explorer or "Add files"),
   new folder, rename, move and delete, each through a transfer queue with per-item progress, Stop and
   a summary of what was done, refused, failed and not started. Unplayable formats and paths past the

@@ -1,4 +1,5 @@
 using TuneDeck.Core.Browsing;
+using TuneDeck.Core.Tags;
 using TuneDeck.Core.Tests.Fakes;
 using TuneDeck.Core.Transfers;
 
@@ -20,7 +21,7 @@ public sealed class TransferQueueTests : IDisposable
         _player = _connection.Refresh().Snapshot!;
         _queue = new TransferQueue(
             _connection,
-            (storage, capability) => new PlayerOperations(storage, capability, _bench.Trash, _bench.Staging, _bench.Log),
+            (storage, capability) => new PlayerOperations(storage, capability, _bench.Trash, _bench.Staging, _bench.Tags, _bench.Log),
             _bench.Log);
     }
 
@@ -234,5 +235,36 @@ public sealed class TransferQueueTests : IDisposable
         Assert.Contains("1 failed", text, StringComparison.Ordinal);
         Assert.Contains("4 not started", text, StringComparison.Ordinal);
         Assert.Contains("Nothing is retried automatically", text, StringComparison.Ordinal);
+    }
+
+    // --- Tag edits through the queue ----------------------------------------------------------------
+
+    [Fact]
+    public async Task FolderTagEdit_ChangesEverySong_AndTrashesTheOldCopies()
+    {
+        FolderNode album = _player.Areas[0].Tree!.Children.Single(c => c.Name == "Beta").Children.Single();
+        var edit = new TagEdit(TagFields.Artist | TagFields.Album, new SongTags(string.Empty, "Beta", "Album", null));
+
+        QueueSummary summary = await Run(TransferPlanner.EditTags(_player, album, edit));
+
+        Assert.Equal(2, summary.Done);
+        Assert.All(
+            ["\\MUSIC\\Beta\\Album\\01 - One.mp3", "\\MUSIC\\Beta\\Album\\02 - Two.mp3"],
+            song => Assert.Equal("Beta", FakeTagFiles.TagsOf(Player.Content(song)).Artist));
+        Assert.Equal(2, _bench.Trash.List().Count);
+    }
+
+    [Fact]
+    public async Task FolderTagEdit_DamagedSong_SkipsOnlyThatSong()
+    {
+        Player.AddFile("\\MUSIC\\Beta\\Album\\01 - One.mp3", FakeTagFiles.Malformed());
+        FolderNode album = _player.Areas[0].Tree!.Children.Single(c => c.Name == "Beta").Children.Single();
+        var edit = new TagEdit(TagFields.Artist, new SongTags(string.Empty, "Beta", string.Empty, null));
+
+        QueueSummary summary = await Run(TransferPlanner.EditTags(_player, album, edit));
+
+        Assert.Equal(1, summary.Refused);
+        Assert.Equal(1, summary.Done);
+        Assert.Equal("Beta", FakeTagFiles.TagsOf(Player.Content("\\MUSIC\\Beta\\Album\\02 - Two.mp3")).Artist);
     }
 }
