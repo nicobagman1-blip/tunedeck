@@ -56,6 +56,52 @@ public sealed class MainViewModelTests
 
         Assert.True(app.ViewModel.ShowEmptyState);
         Assert.Empty(app.ViewModel.Areas);
+        Assert.False(app.ViewModel.CanOpenLog);
+    });
+
+    [Fact]
+    public void ReadError_OffersTryAgainAndTheLogFolder() => UiThread.Run(async () =>
+    {
+        using var app = new AppBench(Player());
+        app.Discovery.ListFails = true;
+
+        await app.ViewModel.RefreshAsync();
+
+        Assert.True(app.ViewModel.ShowEmptyState);
+        Assert.True(app.ViewModel.CanRetry);
+        Assert.True(app.ViewModel.CanOpenLog);
+
+        app.Discovery.ListFails = false;
+        await app.ViewModel.RefreshAsync();
+
+        Assert.True(app.ViewModel.IsConnected);
+        Assert.False(app.ViewModel.CanOpenLog);
+    });
+
+    [Fact]
+    public void Trash_RestoreNeedsASelection_AndRestoresOnlyIt() => UiThread.Run(async () =>
+    {
+        using var app = new AppBench(Player(Noisy, Other));
+        await app.ViewModel.RefreshAsync();
+        app.ViewModel.Delete(app.Music.Root!.Find(Noisy)!);
+        await app.Settle();
+        app.ViewModel.Delete(app.Music.Root!.Find(Other)!);
+        await app.Settle();
+        TrashViewModel trash = app.ViewModel.Trash;
+
+        Assert.Equal(2, trash.Entries.Count);
+        Assert.False(trash.HasSelection);
+
+        trash.Select([trash.Entries.Single(e => e.OriginalPath == Other)]);
+        Assert.True(trash.HasSelection);
+
+        app.ViewModel.Restore(trash.Selection);
+        await app.Settle();
+
+        Assert.Contains(Other, app.Player.Files);
+        Assert.DoesNotContain(Noisy, app.Player.Files);
+        Assert.Equal(Noisy, Assert.Single(trash.Entries).OriginalPath);
+        Assert.False(trash.HasSelection);
     });
 
     [Fact]

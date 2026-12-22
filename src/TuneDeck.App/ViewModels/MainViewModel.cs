@@ -23,6 +23,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _isConnected;
     private bool _isBusy;
     private bool _canRetry;
+    private bool _canOpenLog;
     private string _emptyTitle = NoPlayerTitle;
     private string _emptyMessage = NoPlayerMessage;
     private IReadOnlyList<AreaViewModel> _areas = [];
@@ -92,6 +93,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>True after an error, to offer "Try again".</summary>
     public bool CanRetry { get => _canRetry; private set => Set(ref _canRetry, value); }
+
+    /// <summary>True after an error, to offer the log folder the message points to.</summary>
+    public bool CanOpenLog { get => _canOpenLog; private set => Set(ref _canOpenLog, value); }
 
     /// <summary>Heading of the empty or error state.</summary>
     public string EmptyTitle { get => _emptyTitle; private set => Set(ref _emptyTitle, value); }
@@ -380,6 +384,7 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(Formats));
         Device = new DeviceViewModel(snapshot);
         CanRetry = false;
+        CanOpenLog = false;
         IsConnected = true;
     }
 
@@ -452,5 +457,6 @@ public sealed class MainViewModel : ObservableObject
         EmptyTitle = title;
         EmptyMessage = message;
         CanRetry = canRetry;
+        CanOpenLog = canRetry;
     }
 }

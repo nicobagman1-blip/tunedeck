@@ -235,7 +235,17 @@ public sealed class TransferQueueTests : IDisposable
         Assert.Contains("1 failed", text, StringComparison.Ordinal);
         Assert.Contains("4 not started", text, StringComparison.Ordinal);
         Assert.Contains("Nothing is retried automatically", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("0 refused", text, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(QueueOutcome.Completed, 3, 0, 0, 0, "Finished: 3 done.")]
+    [InlineData(QueueOutcome.Completed, 2, 1, 0, 0, "Finished: 2 done, 1 refused.")]
+    [InlineData(QueueOutcome.StoppedByUser, 1, 0, 0, 4, "Stopped: 1 done, 4 not started.")]
+    [InlineData(QueueOutcome.Completed, 0, 0, 0, 0, "Finished: nothing to do.")]
+    [InlineData(QueueOutcome.StoppedByFailure, 0, 0, 1, 0, "The queue stopped after an error. 1 failed. Nothing is retried automatically.")]
+    public void Summary_Text_LeavesOutZeroCounts(QueueOutcome outcome, int done, int refused, int failed, int notStarted, string expected) =>
+        Assert.Equal(expected, new QueueSummary(outcome, done, refused, failed, notStarted).Text);
 
     // --- Tag edits through the queue ----------------------------------------------------------------
 

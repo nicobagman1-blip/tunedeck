@@ -10,6 +10,7 @@ namespace TuneDeck.App.ViewModels;
 public sealed class TrashViewModel(TrashStore store, IAppLog log) : ObservableObject
 {
     private IReadOnlyList<TrashEntry> _entries = [];
+    private IReadOnlyList<TrashEntry> _selection = [];
 
     /// <summary>The entries, newest first.</summary>
     public IReadOnlyList<TrashEntry> Entries
@@ -22,9 +23,26 @@ public sealed class TrashViewModel(TrashStore store, IAppLog log) : ObservableOb
                 Raise(nameof(IsEmpty));
                 Raise(nameof(HasEntries));
                 Raise(nameof(Header));
+                Select([]);
             }
         }
     }
+
+    /// <summary>The entries selected in the list, for Restore.</summary>
+    public IReadOnlyList<TrashEntry> Selection
+    {
+        get => _selection;
+        private set
+        {
+            if (Set(ref _selection, value))
+            {
+                Raise(nameof(HasSelection));
+            }
+        }
+    }
+
+    /// <summary>True when entries are selected, so Restore has something to do.</summary>
+    public bool HasSelection => Selection.Count > 0;
 
     /// <summary>Tab header with the number of entries.</summary>
     public string Header => Entries.Count == 0 ? "Trash" : $"Trash ({Entries.Count})";
@@ -41,6 +59,11 @@ public sealed class TrashViewModel(TrashStore store, IAppLog log) : ObservableOb
     /// <summary>How long files are kept, for the explanation above the list.</summary>
     public string Explanation { get; } =
         $"Files deleted from the player are kept on this PC for {TrashStore.RetentionDays} days. Select files and choose Restore to put them back where they were.";
+
+    /// <summary>Takes the list's selection; entries no longer in the trash are dropped.</summary>
+    /// <param name="selected">The selected entries.</param>
+    public void Select(IReadOnlyList<TrashEntry> selected) =>
+        Selection = selected.Where(Entries.Contains).ToList();
 
     /// <summary>Reads the trash folder again.</summary>
     public void Reload()

@@ -1,5 +1,6 @@
 using System.Windows;
 using TuneDeck.App.ViewModels;
+using TuneDeck.Core;
 using TuneDeck.Core.Arrange;
 using TuneDeck.Core.Trash;
 
@@ -47,9 +48,9 @@ public partial class TidyWindow : Window
         IReadOnlyList<SongChange> changes = preview.ChosenChanges;
         IReadOnlyList<string> folders = preview.ChosenFolders;
         int retagged = changes.Count(c => c.ChangesTags);
-        string message = $"Apply {changes.Count} change(s) and remove {folders.Count} empty folder(s)?\n\n"
+        string message = $"Apply {Counted.Of(changes.Count, "change")} and remove {Counted.Of(folders.Count, "empty folder")}?\n\n"
             + (retagged > 0
-                ? $"{retagged} song(s) get new tags: the player can't change files in place, so TuneDeck copies each one to this PC, changes it, uploads it again, and moves the old copy to the trash for {TrashStore.RetentionDays} days.\n\n"
+                ? $"{Counted.Of(retagged, "song")} {(retagged == 1 ? "gets" : "get")} new tags: the player can't change files in place, so TuneDeck copies each one to this PC, changes it, uploads it again, and moves the old copy to the trash for {TrashStore.RetentionDays} days.\n\n"
                 : string.Empty)
             + "Moved songs are copied to their new place and checked before the old copy is removed. Nothing is overwritten.";
         if (MessageBox.Show(this, message, "Tidy up", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)

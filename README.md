@@ -6,12 +6,26 @@ Add, delete, move and rename songs, fix their tags, and keep the player tidy, wi
 Built for the NWZ-B172F. Other MTP Walkmans that carry a `capability_00.xml` should work but are untested.
 TuneDeck is not affiliated with Sony. "Walkman" is a trademark of Sony Group Corporation.
 
-> **Status:** early development. TuneDeck finds the player, shows what is on it, adds, deletes
-> (to a local trash, restorable for 30 days), moves and renames songs, fixes their tags, and tidies the
-> Music tab into `Artist\Album\NN - Title` with video-site noise removed, always previewed first.
-> Audiobooks get the same tag editing; recordings can be exported to the PC; the Device page lists files
-> the player can't play or won't find. Polish and v1.0.0 come next.
-> See the build plan in [docs/design-log.md](docs/design-log.md) (Q16).
+> **Status:** v1.0.0. Next: converting other formats to MP3 with ffmpeg, then playlists, backup and a
+> duplicate finder ([design log](docs/design-log.md) Q5, Q10).
+
+## What it does
+
+Plug in the player; TuneDeck finds it and shows its **Music**, **Audiobooks** and **Recordings** folders.
+
+- **Add** songs by dragging them from Explorer onto a folder, or with "Add files…". "Add with tags…" lets you
+  fix the tags first; the files on the PC are never changed. Formats the player can't play and folders deeper
+  than it reads are refused before anything is copied.
+- **Rename** (F2), **move**, **delete** (Delete key) and **new folder**. Deleted files go to a trash on the PC
+  for 30 days; restore them from the Trash tab.
+- **Tags:** select a song to change its title, artist, album and track number; select a folder to set artist
+  and album for every song in it (Music and Audiobooks).
+- **Tidy up** (Music): previews removing "(Official Video)" and similar from names and tags, and arranging
+  songs into `Artist\Album\NN - Title`. Only the ticked changes are applied; nothing is overwritten.
+- **Export to PC** (Recordings): copies recordings to a folder on the PC; the player is only read.
+- **Device** page: storage, formats, folder limit, and a list of files the player can't play or won't find.
+- Every change runs through a queue with progress and Stop. Unplugging mid-way never leaves half a song on
+  the player; unfinished copies are removed on the next connect.
 
 ## Why
 
@@ -24,7 +38,9 @@ TuneDeck does those, and keeps a local trash so deletes can be undone.
 - Windows 10 or 11
 - To build: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`winget install Microsoft.DotNet.SDK.10`)
 
-## Run from source
+## Run
+
+Installed (see Install): start **TuneDeck** from the Start menu. From source:
 
 ```powershell
 dotnet run --project src/TuneDeck.App
@@ -87,7 +103,7 @@ from the Trash tab), `Staging\` holds copies briefly during moves, tag edits and
 | `tests/TuneDeck.App.Tests` | The app's view models end to end, over the fake player |
 | `tests/TuneDeck.Player.Tests` | Opt-in tests against the real player (see Test) |
 | `tests/TuneDeck.TestSupport` | Fake player, fake tag files and test audio shared by the tests |
-| `docs/design-log.md` | Design decisions (Q1-Q19) |
+| `docs/design-log.md` | Design decisions (Q1-Q21) |
 | `docs/adr/` | Architecture decision records |
 | `docs/threat-model.md` | Threat model |
 

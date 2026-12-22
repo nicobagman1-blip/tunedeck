@@ -68,7 +68,7 @@ public partial class App : Application
     {
         // Users get a generic message; the details go only to the log (ADR 0004, OWASP A10).
         _log?.Failure("Unexpected error.", e.Exception);
-        MessageBox.Show(GenericError, Product.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show($"{GenericError}\n\nThe log folder: {FileLog.DefaultDirectory}", Product.Name, MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

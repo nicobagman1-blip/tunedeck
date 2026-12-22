@@ -165,8 +165,12 @@
             <TextBlock Text="{Binding EmptyTitle}" FontSize="20" FontWeight="SemiBold"
                        HorizontalAlignment="Center" Margin="0,16,0,8" />
             <TextBlock Text="{Binding EmptyMessage}" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.8" />
-            <Button Content="Try again" Click="OnRetryClick" HorizontalAlignment="Center" Margin="0,16,0,0"
-                    Visibility="{Binding CanRetry, Converter={StaticResource Visible}}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                <Button Content="Try again" Click="OnRetryClick" Padding="10,4"
+                        Visibility="{Binding CanRetry, Converter={StaticResource Visible}}" />
+                <Button Content="Open log folder" Click="OnOpenLogClick" Padding="10,4" Margin="8,0,0,0"
+                        Visibility="{Binding CanOpenLog, Converter={StaticResource Visible}}" />
+            </StackPanel>
         </StackPanel>
 
         <TabControl x:Name="Tabs" Grid.Row="1" Margin="12" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}"
@@ -178,11 +182,12 @@
                 <DockPanel DataContext="{Binding Trash}" Margin="4,8,4,4">
                     <TextBlock DockPanel.Dock="Top" Text="{Binding Explanation}" TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,8" />
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Button Content="Restore" Click="OnRestoreClick" IsEnabled="{Binding HasEntries}" Style="{StaticResource ToolButton}" />
+                        <Button Content="Restore" Click="OnRestoreClick" IsEnabled="{Binding HasSelection}" Style="{StaticResource ToolButton}" />
                         <Button Content="Open trash folder" Click="OnOpenTrashClick" Style="{StaticResource ToolButton}" />
                     </StackPanel>
                     <Grid>
                         <ListView x:Name="TrashList" ItemsSource="{Binding Entries}" SelectionMode="Extended"
+                                  SelectionChanged="OnTrashSelectionChanged"
                                   Visibility="{Binding HasEntries, Converter={StaticResource Visible}}">
                             <ListView.View>
                                 <GridView>

@@ -160,9 +160,9 @@ public sealed class TidyPreview : INotifyPropertyChanged
 
     /// <summary>One line on what is ticked, left and already tidy.</summary>
     public string Summary =>
-        string.Create(CultureInfo.InvariantCulture, $"{_rows.Count(r => r.IsChosen)} of {_rows.Count} change(s) ticked, ")
-        + string.Create(CultureInfo.InvariantCulture, $"{_folders.Count(f => f.IsChosen)} empty folder(s) to remove, ")
-        + string.Create(CultureInfo.InvariantCulture, $"{_plan.Left.Count} song(s) left as they are, {_plan.AlreadyTidy} already tidy.");
+        string.Create(CultureInfo.InvariantCulture, $"{_rows.Count(r => r.IsChosen)} of {Counted.Of(_rows.Count, "change")} ticked, ")
+        + $"{Counted.Of(_folders.Count(f => f.IsChosen), "empty folder")} to remove, "
+        + string.Create(CultureInfo.InvariantCulture, $"{Counted.Of(_plan.Left.Count, "song")} left unchanged, {_plan.AlreadyTidy} already tidy.");
 
     /// <summary>Ticks or unticks every change.</summary>
     /// <param name="chosen">True to tick.</param>

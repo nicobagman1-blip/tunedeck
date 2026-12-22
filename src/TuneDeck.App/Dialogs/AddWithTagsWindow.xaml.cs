@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using TuneDeck.App.ViewModels;
+using TuneDeck.Core;
 using TuneDeck.Core.Logging;
 using TuneDeck.Core.Tags;
 
@@ -26,7 +27,7 @@ public partial class AddWithTagsWindow : Window
         ArgumentNullException.ThrowIfNull(files);
         InitializeComponent();
         Title = "Add with tags";
-        Prompt.Text = $"Check or fix the tags of {files.Count} file(s) before they are added to {targetFolder}. The files on this PC are not changed.";
+        Prompt.Text = $"Check or fix the tags of {Counted.Of(files.Count, "file")} before they are added to {targetFolder}. The files on this PC are not changed.";
         _rows = new ObservableCollection<SongRowViewModel>(files.Select(f => new SongRowViewModel(f)));
         Rows.ItemsSource = _rows;
         foreach (SongRowViewModel row in _rows)
