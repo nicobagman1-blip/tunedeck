@@ -1,5 +1,7 @@
 using TuneDeck.App.ViewModels;
 using TuneDeck.Core.Browsing;
+using TuneDeck.Core.Capabilities;
+using TuneDeck.Core.Devices;
 using TuneDeck.Core.Transfers;
 using TuneDeck.TestSupport;
 
@@ -16,11 +18,13 @@ public sealed class AppBench : IDisposable
         _bench = new Bench(player);
         Discovery.Plugged.Add(() => player);
         Connection = new PlayerConnection(Discovery, _bench.Log);
-        Queue = new TransferQueue(Connection, (storage, capability) => new PlayerOperations(storage, capability, _bench.Trash, _bench.Staging, _bench.Tags, _bench.Log), _bench.Log);
+        PlayerOperations Operations(IDeviceStorage storage, DeviceCapability capability) =>
+            new(storage, capability, _bench.Trash, _bench.Staging, _bench.Tags, _bench.Log);
+        Queue = new TransferQueue(Connection, Operations, _bench.Log);
         ViewModel = new MainViewModel(
             Connection,
             Queue,
-            (storage, capability) => new PlayerOperations(storage, capability, _bench.Trash, _bench.Staging, _bench.Tags, _bench.Log),
+            Operations,
             _bench.Tags,
             _bench.Trash,
             _bench.Log);

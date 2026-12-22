@@ -109,7 +109,7 @@ public sealed class PlayerTests : IDisposable
 
         Assert.Equal(keptSize, Player.SizeOf(singles + "\\Clash Song.mp3"));
         Assert.Equal(keep, Player.ReadTags(singles + "\\Clash Song.mp3"));
-        Assert.Equal(change.NewPath, singles + "\\Clash Song (2).mp3");
+        Assert.Equal(singles + "\\Clash Song (2).mp3", change.NewPath);
         Assert.NotNull(Player.SizeOf(change.NewPath));
     }
 
