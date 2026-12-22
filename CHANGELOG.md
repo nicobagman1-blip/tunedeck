@@ -6,6 +6,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Recordings tab (step 6, Q12, ADR 0010): "Export to PC…" copies the selected recording or folder, or all
+  recordings, to a folder chosen on the PC, keeping subfolders. The player is only read; a name taken on the
+  PC gets a number ("FM001 (2).mp3"), so no PC file is overwritten; each copy is size-checked and an
+  unfinished one removed. Delete goes to the trash as elsewhere; nothing can be added.
+- Audiobooks tab: the tag panel and "Add with tags…" work there as in Music (Q17, Q20). Tidy up stays in Music.
+- Device page warnings (Q4): files the player can't play and files deeper than its folder limit, in every
+  tab, with path and reason; "Show" opens the tab with the entry selected. The tab header shows the count.
+- Player tests export a recording, change an audiobook's tags and check the warning scan on the Walkman.
 - Automated checks replace the manual per-step checklist (Q19, ADR 0009): opt-in real-player tests
   (`TUNEDECK_PLAYER_TESTS=1`) that change only folders made for the run and verify the rest of the player is
   untouched, and view-model tests that drive the app's main window logic over the fake player.

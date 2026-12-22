@@ -112,6 +112,42 @@ public partial class MainWindow : Window
         }
     }
 
+    // A selection made from the Device page may be off screen in a long tree.
+    private void OnTreeItemSelected(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, e.OriginalSource) && sender is TreeViewItem item)
+        {
+            item.BringIntoView();
+        }
+    }
+
+    private void OnRevealClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is PlayerWarning warning && !_viewModel.Reveal(warning))
+        {
+            MessageBox.Show(this, $"{warning.Path} is no longer on the player.", "Show", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    // Export to PC (Q12): the selected recording or folder, or the whole tab; the player is only read.
+    private void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        if (AreaOf(sender) is not { OffersExport: true, ExportScope: { } scope })
+        {
+            return;
+        }
+
+        var dialog = new OpenFolderDialog
+        {
+            Title = $"Export {scope.Name} to a folder on this PC",
+            Multiselect = false,
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            _viewModel.Export(scope, dialog.FolderName);
+        }
+    }
+
     private void OnTreeKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Delete)
@@ -254,7 +290,7 @@ public partial class MainWindow : Window
     // Tidy up (Q9): the selected folder, or the whole Music tab when a song or nothing is selected.
     private void OnTidyClick(object sender, RoutedEventArgs e)
     {
-        if (AreaOf(sender) is not { HasTags: true, Root: { } root } area)
+        if (AreaOf(sender) is not { OffersTidy: true, Root: { } root } area)
         {
             return;
         }

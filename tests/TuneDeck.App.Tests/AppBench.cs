@@ -1,3 +1,4 @@
+using System.IO;
 using TuneDeck.App.ViewModels;
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Capabilities;
@@ -45,6 +46,16 @@ public sealed class AppBench : IDisposable
     public Core.Trash.TrashStore Trash => _bench.Trash;
 
     public AreaViewModel Music => ViewModel.Areas[0];
+
+    public AreaViewModel Audiobooks => ViewModel.Areas[1];
+
+    public AreaViewModel Recordings => ViewModel.Areas[2];
+
+    /// <summary>A file on the "PC", for adding.</summary>
+    public string PcFile(string name) => _bench.PcFile(name);
+
+    /// <summary>A new, empty folder on the "PC", for exports.</summary>
+    public string PcFolder(string name) => Directory.CreateDirectory(Path.Combine(_bench.Root, name)).FullName;
 
     /// <summary>Waits for the queue to finish and the tree to be read again, as the window would.</summary>
     public async Task Settle()

@@ -11,9 +11,10 @@ using TuneDeck.TestSupport;
 namespace TuneDeck.Player.Tests;
 
 /// <summary>
-/// The plugged-in Walkman, for tests that change it. Every change goes into two folders made for this run
-/// (an input folder and an artist folder), which must not exist yet; both are removed afterwards, and the rest
-/// of the Music folder is checked to be exactly as it was. Removed files go to a temporary trash, not the user's.
+/// The plugged-in Walkman, for tests that change it. Every change goes into folders made for this run
+/// (an input and an artist folder in Music, a books folder in Audiobooks), which must not exist yet; they are
+/// removed afterwards, and the rest of the Music, Audiobooks and Recordings folders is checked to be exactly as
+/// it was. Removed files go to a temporary trash, not the user's.
 /// </summary>
 public sealed class PlayerSession : IDisposable
 {
@@ -22,6 +23,8 @@ public sealed class PlayerSession : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "tunedeck-player-tests", Guid.NewGuid().ToString("N"));
     private readonly IReadOnlyList<(string Path, long Size)> _before;
+    private readonly IReadOnlyList<(string Path, long Size)> _booksBefore;
+    private readonly IReadOnlyList<(string Path, long Size)> _recordingsBefore;
     private readonly TrashStore _trash;
     private readonly AtlTagFiles _tags = new();
 
@@ -35,8 +38,11 @@ public sealed class PlayerSession : IDisposable
         Artist = "TD Artist " + run;
         InputFolder = Snapshot.Capability.MusicRoot + "TD-input-" + run;
         ArtistFolder = Snapshot.Capability.MusicRoot + Artist;
+        BooksFolder = ContentArea.AudiobooksPath + "TD-books-" + run;
         _before = MusicFiles();
-        if (_before.Any(f => IsTestPath(f.Path)))
+        _booksBefore = FilesUnder(ContentArea.AudiobooksPath);
+        _recordingsBefore = FilesUnder(ContentArea.RecordingsPath);
+        if (_before.Concat(_booksBefore).Any(f => IsTestPath(f.Path)) || Exists(BooksFolder))
         {
             throw new InvalidOperationException("A test folder already exists on the player; nothing was changed.");
         }
@@ -61,6 +67,12 @@ public sealed class PlayerSession : IDisposable
     public string InputFolder { get; }
 
     public string ArtistFolder { get; }
+
+    /// <summary>This run's folder in Audiobooks.</summary>
+    public string BooksFolder { get; }
+
+    /// <summary>A folder on the PC for this run, removed afterwards.</summary>
+    public string PcFolder(string name) => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
 
     /// <summary>Connects to the plugged-in Sony player, or returns null when there is none.</summary>
     public static PlayerSession? TryOpen()
@@ -126,14 +138,23 @@ public sealed class PlayerSession : IDisposable
 
     public bool Exists(string path) => Use((storage, _) =>
     {
-        string parent = DevicePath.Parent(path);
+        string? parent = new DeviceBrowser(storage).ResolveFolder(DevicePath.Parent(path));
         string name = DevicePath.Name(path);
-        return storage.ListFolder(parent).Any(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
+        return parent is not null && storage.ListFolder(parent).Any(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
     });
 
     /// <summary>Every file under the Music folder, with its size.</summary>
-    public IReadOnlyList<(string Path, long Size)> MusicFiles() => Use((storage, _) =>
+    public IReadOnlyList<(string Path, long Size)> MusicFiles() => FilesUnder(Snapshot.Capability.MusicRoot);
+
+    /// <summary>Every file under a folder, with its size; empty if the player has no such folder.</summary>
+    public IReadOnlyList<(string Path, long Size)> FilesUnder(string root) => Use((storage, _) =>
     {
+        string? resolved = new DeviceBrowser(storage).ResolveFolder(root);
+        if (resolved is null)
+        {
+            return (IReadOnlyList<(string, long)>)[];
+        }
+
         var files = new List<(string, long)>();
         void Walk(string folder)
         {
@@ -151,7 +172,7 @@ public sealed class PlayerSession : IDisposable
             }
         }
 
-        Walk(Snapshot.Capability.MusicRoot);
+        Walk(resolved);
         return files;
     });
 
@@ -161,7 +182,7 @@ public sealed class PlayerSession : IDisposable
         try
         {
             Queue.Dispose();
-            foreach (string folder in new[] { InputFolder, ArtistFolder }.Where(Exists))
+            foreach (string folder in new[] { InputFolder, ArtistFolder, BooksFolder }.Where(Exists))
             {
                 Use((_, ops) =>
                 {
@@ -170,8 +191,9 @@ public sealed class PlayerSession : IDisposable
                 });
             }
 
-            IReadOnlyList<(string Path, long Size)> after = MusicFiles();
-            Assert.Equal(_before.Order(), after.Order());
+            Assert.Equal(_before.Order(), MusicFiles().Order());
+            Assert.Equal(_booksBefore.Order(), FilesUnder(ContentArea.AudiobooksPath).Order());
+            Assert.Equal(_recordingsBefore.Order(), FilesUnder(ContentArea.RecordingsPath).Order());
         }
         finally
         {
@@ -189,7 +211,8 @@ public sealed class PlayerSession : IDisposable
 
     private bool IsTestPath(string path) =>
         path.StartsWith(InputFolder + "\\", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWith(ArtistFolder + "\\", StringComparison.OrdinalIgnoreCase);
+        || path.StartsWith(ArtistFolder + "\\", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(BooksFolder + "\\", StringComparison.OrdinalIgnoreCase);
 
     private PlayerOperations Operations(IDeviceStorage storage, Core.Capabilities.DeviceCapability capability) =>
         new(storage, capability, _trash, Path.Combine(_root, "Staging"), _tags, Log);

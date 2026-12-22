@@ -24,6 +24,9 @@ public static class TransferPlanner
     /// <summary>Refusal for a folder edit when the folder holds no song whose tags TuneDeck edits.</summary>
     public const string NoSongsInFolder = "There are no MP3 or WMA songs directly in this folder.";
 
+    /// <summary>Refusal for exporting a folder that holds no files.</summary>
+    public const string NothingToExport = "There are no recordings in this folder.";
+
     private static readonly EnumerationOptions FolderScan = new()
     {
         RecurseSubdirectories = true,
@@ -167,6 +170,44 @@ public static class TransferPlanner
         return items;
     }
 
+    /// <summary>
+    /// Plans copying recordings to a folder on the PC (Q12): a file goes straight into it; a folder is recreated
+    /// inside it with its subfolders, one queue item per file, so one failure only skips that file. The player is
+    /// only read; names are checked here for a safe PC path (T1) and again when each item runs.
+    /// </summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="node">A recording, or a folder in the Recordings tab (or the tab's own folder).</param>
+    /// <param name="pcFolder">The folder the user chose on the PC.</param>
+    public static IReadOnlyList<TransferItem> Export(DeviceSnapshot player, FolderNode node, string pcFolder)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(node);
+        ArgumentException.ThrowIfNullOrEmpty(pcFolder);
+        List<(FolderNode File, IReadOnlyList<string> Folders)> files = [];
+        CollectFiles(node, node.IsFolder ? [node.Name] : [], files);
+        if (files.Count == 0)
+        {
+            return [TransferItem.Refusal($"Export {node.Path} to the PC", player.Device.Id, NothingToExport)];
+        }
+
+        bool folderThere = Path.IsPathFullyQualified(pcFolder) && Directory.Exists(pcFolder);
+        List<TransferItem> items = files.Take(MaxFilesPerAdd)
+            .Select(f => Plan(
+                player,
+                $"Export {f.File.Path} to the PC",
+                TransferRules.CheckExport(player.Capability, f.File.Path)
+                    ?? (folderThere ? null : PlayerOperations.PcFolderMissing)
+                    ?? ExportPaths.Check(pcFolder, f.Folders, f.File.Name),
+                (ops, progress, _) => ops.Export(f.File.Path, pcFolder, f.Folders, progress)))
+            .ToList();
+        if (files.Count > MaxFilesPerAdd)
+        {
+            items.Add(TransferItem.Refusal($"Export {files.Count - MaxFilesPerAdd} more files", player.Device.Id, TooMany));
+        }
+
+        return items;
+    }
+
     /// <summary>Plans creating a folder.</summary>
     /// <param name="player">The connected player.</param>
     /// <param name="parent">Folder to create it in.</param>
@@ -245,6 +286,20 @@ public static class TransferPlanner
     {
         ArgumentNullException.ThrowIfNull(node);
         return node.Children.Where(c => c.IsFolder).Select(c => 1 + LevelsInside(c)).DefaultIfEmpty(0).Max();
+    }
+
+    private static void CollectFiles(FolderNode node, IReadOnlyList<string> folders, List<(FolderNode File, IReadOnlyList<string> Folders)> files)
+    {
+        if (!node.IsFolder)
+        {
+            files.Add((node, folders));
+            return;
+        }
+
+        foreach (FolderNode child in node.Children)
+        {
+            CollectFiles(child, child.IsFolder ? [.. folders, child.Name] : folders, files);
+        }
     }
 
     private static string TidyTitle(SongChange change) =>

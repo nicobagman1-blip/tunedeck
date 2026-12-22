@@ -50,6 +50,9 @@ public sealed class FakeStorage : IDeviceStorage
     /// <summary>The next file read fails halfway, as if unplugged.</summary>
     public bool UnplugMidRead { get; set; }
 
+    /// <summary>Reads return one byte less than the file holds, like a corrupt transfer.</summary>
+    public bool ReadsShort { get; set; }
+
     /// <summary>Called before each write with the operation name and path; may throw or set <see cref="Unplugged"/>.</summary>
     public Action<string, string>? BeforeWrite { get; set; }
 
@@ -118,7 +121,9 @@ public sealed class FakeStorage : IDeviceStorage
             return new FailingStream(content, this);
         }
 
-        return new MemoryStream(content, writable: false);
+        return ReadsShort && content.Length > 0
+            ? new MemoryStream(content[..^1], writable: false)
+            : new MemoryStream(content, writable: false);
     }
 
     public IDisposable AllowWrites()

@@ -56,6 +56,18 @@ mitigations for T1, T4 and T5 implemented and reviewed in step 3 (see the status
   Tests: `PlayerOperationsTidyTests` (unplug at every write and mid-read).
 - **T6:** tidy-ups log device paths only; titles that are not part of a path never reach the log.
 
+## Status (step 6)
+- **T1:** exports build PC paths with `ExportPaths`: every device folder and file name goes through
+  `LocalPaths.SanitizeName` (traversal names rejected, forbidden characters replaced, reserved names
+  prefixed), each step must be directly inside the one before, so the file stays inside the chosen folder.
+  The chosen folder must be a full, existing path. Files are created with `CreateNew`: a taken name gets a
+  number, nothing on the PC is overwritten, and a failed or short copy removes only the file it created.
+  `DeviceDownload` no longer deletes a local file it did not create. Tests: `ExportPathsTests`,
+  `PlayerOperationsExportTests` (clash, unplug mid-copy, short copy, traversal names).
+- **T4:** export opens no write scope on the player; tests check the fake records no writes.
+- **T6:** exports log the device path and the PC file name only; PC write errors are logged by type, since
+  their messages hold PC paths.
+
 ## Out of scope
 - Malware already running as the user: it can change the player without TuneDeck.
 - Physical access to the player.

@@ -73,11 +73,14 @@ public class TagRulesTests
     [Theory]
     [InlineData("\\MUSIC\\Song.mp3")]
     [InlineData("\\MUSIC\\A\\B\\Song.WMA")]
-    public void CheckOnPlayer_MusicSongs_Allowed(string path) =>
+    [InlineData("\\AudioBooks\\Book.mp3")]
+    [InlineData("\\audiobooks\\Author\\Book\\01.wma")]
+    public void CheckOnPlayer_MusicAndAudiobookSongs_Allowed(string path) =>
         Assert.Null(TagRules.CheckOnPlayer(Walkman, path));
 
     [Theory]
-    [InlineData("\\AudioBooks\\Book.mp3", TagRules.NotEditable)]
+    [InlineData("\\AudioBooks\\Book.m4b", TagRules.NotEditable)]
+    [InlineData("\\AudioBooks", TransferRules.OutsideAreas)]
     [InlineData("\\Record\\FM\\FM001.mp3", TagRules.NotEditable)]
     [InlineData("\\MUSIC\\Cover.jpg", TagRules.NotEditable)]
     [InlineData("\\MUSIC", TransferRules.OutsideAreas)]

@@ -33,6 +33,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _rereadPending;
     private bool _isQueueRunning;
     private string _queueSummary = string.Empty;
+    private int _selectedTab;
     private readonly HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
     private readonly PlayerConnection _connection;
     private readonly TransferQueue _queue;
@@ -100,6 +101,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Music, Audiobooks and Recordings tabs.</summary>
     public IReadOnlyList<AreaViewModel> Areas { get => _areas; private set => Set(ref _areas, value); }
+
+    /// <summary>Index of the tab shown: Music, Audiobooks, Recordings, Trash, Device.</summary>
+    public int SelectedTab { get => _selectedTab; set => Set(ref _selectedTab, value); }
 
     /// <summary>The Device page, or null when no player is connected.</summary>
     public DeviceViewModel? Device { get => _device; private set => Set(ref _device, value); }
@@ -219,6 +223,33 @@ public sealed class MainViewModel : ObservableObject
     public void ApplyTidy(IReadOnlyList<SongChange> changes, IReadOnlyList<string> emptyFolders) =>
         Plan(player => TransferPlanner.Tidy(player, changes, emptyFolders));
 
+    /// <summary>Queues copying recordings to a folder on the PC (Q12); the player is only read.</summary>
+    /// <param name="node">A recording, a folder in the Recordings tab, or the tab's own folder.</param>
+    /// <param name="pcFolder">The folder the user chose on the PC.</param>
+    public void Export(NodeViewModel node, string pcFolder)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        Plan(player => TransferPlanner.Export(player, node.Node, pcFolder));
+    }
+
+    /// <summary>Shows a Device page warning's file or folder, selected, in its tab.</summary>
+    /// <param name="warning">The warning.</param>
+    /// <returns>False if the entry is no longer shown.</returns>
+    public bool Reveal(PlayerWarning warning)
+    {
+        ArgumentNullException.ThrowIfNull(warning);
+        for (int i = 0; i < Areas.Count; i++)
+        {
+            if (Areas[i].Title == warning.AreaTitle && Areas[i].Reveal(warning.Path))
+            {
+                SelectedTab = i;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Queues creating a folder.</summary>
     /// <param name="parent">Folder to create it in.</param>
     /// <param name="name">Name of the new folder.</param>
@@ -334,14 +365,17 @@ public sealed class MainViewModel : ObservableObject
         string? selected = Areas.Select(a => a.Selected?.Path).FirstOrDefault(p => p is not null);
         _shown = snapshot;
         Title = Product.WindowTitle(snapshot.Device.FriendlyName);
-        IReadOnlyList<(string Path, bool AllowsAdding)> rules = TransferRules.Areas(snapshot.Capability);
         foreach (AreaViewModel old in Areas)
         {
             old.Tags?.Cancel();
         }
 
         Areas = snapshot.Areas
-            .Select((a, i) => new AreaViewModel(a, rules[i].AllowsAdding, _expanded, selected, TagPanelFor(snapshot, a)))
+            .Select(a =>
+            {
+                AreaKind kind = KindOf(snapshot, a);
+                return new AreaViewModel(a, kind, _expanded, selected, TagPanelFor(kind, a));
+            })
             .ToList();
         Raise(nameof(Formats));
         Device = new DeviceViewModel(snapshot);
@@ -349,9 +383,14 @@ public sealed class MainViewModel : ObservableObject
         IsConnected = true;
     }
 
-    // Tags are edited in the Music tab only (Q17).
-    private TagPanelViewModel? TagPanelFor(DeviceSnapshot snapshot, ContentArea area) =>
-        area.Tree is not null && DevicePath.AreSame(area.Path, snapshot.Capability.MusicRoot)
+    private static AreaKind KindOf(DeviceSnapshot snapshot, ContentArea area) =>
+        DevicePath.AreSame(area.Path, snapshot.Capability.MusicRoot) ? AreaKind.Music
+            : DevicePath.AreSame(area.Path, ContentArea.AudiobooksPath) ? AreaKind.Audiobooks
+            : AreaKind.Recordings;
+
+    // Tags are edited in Music and Audiobooks (Q17, Q20).
+    private TagPanelViewModel? TagPanelFor(AreaKind kind, ContentArea area) =>
+        area.Tree is not null && kind != AreaKind.Recordings
             ? new TagPanelViewModel(ReadTagsAsync, EditTags)
             : null;
 

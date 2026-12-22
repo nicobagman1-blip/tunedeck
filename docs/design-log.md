@@ -127,3 +127,16 @@ names for never relying on order, which keeps every failure safe (ADR 0008).
   once, before v1.0.0 (step 7). Real-window UI tests (FlaUI) are added only if layout bugs keep slipping through.
 Why: the checklist needed the user at the PC and the screen taken over; the fake already covers every unplug
 point, and the real-player run showed the same behaviour as the fake (ADR 0009).
+
+**Q20 Audiobooks, Recordings and Device warnings** (step 6, decided 2026-12-22, within Q4, Q12, Q17).
+- Recordings: "Export to PC…" copies the selected recording or folder, or the whole tab when nothing is
+  selected, to a folder picked on the PC. A folder keeps its name and subfolders inside the picked folder;
+  existing PC folders are reused. A taken file name gets " (2)" up to 99, else that file is refused. Export only
+  reads the player and never deletes; delete stays a separate action. Export is offered in Recordings only.
+- Audiobooks: the tag panel and "Add with tags…" as in Music, same four fields; Tidy up stays Music-only (Q9).
+- Device warnings come from the snapshot read on connect (no extra USB reads): a file whose extension is not
+  in the capability's formats, or that lies more folder levels deep than the capability's limit, in every
+  tab; one row per file with all its reasons. "Show" switches to the tab and selects the entry.
+Why: recordings are made on the player, so copying them off is the useful action; the snapshot already holds
+every name and depth, so warnings cost nothing; the same limit applies wherever `TransferRules` applies it.
+See ADR 0010.
