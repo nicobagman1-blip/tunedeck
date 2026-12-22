@@ -1,0 +1,88 @@
+# Design log
+
+Decisions from the design grilling on 2026-12-22. Each entry: the decision, then why.
+Look entries up by number (`grep -n "Q7" docs/design-log.md`). Significant ones also have an ADR.
+
+## Facts about the target device
+
+Sony Walkman NWZ-B172F, read from its `capability_00.xml` and over Windows Portable Devices:
+
+- Connects over **MTP only** (`<Storage type="MTP">`). No drive letter.
+- Plays **MP3 and WMA** only.
+- Music lives under `\MUSIC\`, at most **6 folders deep**.
+- Other content: `\AudioBooks\`, `\Record\FM\`, `\Record\Voice\`.
+- Sony system files in the root: `Setup.exe`, `DevIcon.fil`, `DevLogo.fil`, `capability_00.xml`.
+- 1.9 GB storage. Settings (EQ, clock, radio) live in firmware and are not reachable from a PC.
+
+## Decisions
+
+**Q1 Device.** Target the NWZ-B172F, connected over MTP.
+Why: it is the user's player; the facts above come from the device itself.
+
+**Q2 Audience and platform.** For the owner, on Windows only. The repo is public.
+Why: three platforms would triple testing for one user; MTP access is Windows-specific anyway.
+
+**Q3 App model.** A device browser: the app shows what is on the player. No PC-side library, no sync.
+Why: covers add, delete and move with far less state. Sync can be added later. See ADR 0003.
+
+**Q4 Device settings.** A "Device" page: storage use, files the player cannot play, files too deep,
+the capability file's contents. No firmware settings.
+Why: firmware settings are not reachable over MTP on this model.
+
+**Q5 v1 scope.** Add, delete, move and rename; tag editing; auto-arrange.
+Later, in order: format conversion, playlists, backup, duplicate finder.
+Why: tags and layout fix the existing messy files; the rest is not needed yet.
+
+**Q6 Name and licence.** Repo `tunedeck`, public, MIT. "Walkman" is only a nickname.
+Why: "Walkman" is a Sony trademark. Describing the app as a manager *for* Sony Walkman players is fine.
+
+**Q7 Stack.** C# / .NET 10 + WPF. `MediaDevices` (MIT) for MTP, `ATL.NET` (MIT) for tags.
+Why: the only option with a maintained MTP library under a permissive licence. TagLib# is LGPL. See ADR 0001, 0002.
+
+**Q8 Tag editing.** Both on add and for songs already on the player. On-device edits are a round trip:
+download, edit, upload the new copy, delete the old one.
+Why: MTP cannot edit files in place, and the existing songs are the ones that need fixing.
+
+**Q9 Auto-arrange.** `MUSIC\Artist\Album\NN - Title.mp3`; songs without an album go to `Artist\Singles\`.
+A clean-up action strips video-site noise ("(Official Video)", "[Lyrics]") from names and fills
+missing tags from the name. Every change is shown as a preview and applied only after confirmation.
+Why: stays within the 6-level depth limit; the preview keeps renames safe.
+
+**Q10 Unplayable formats.** v1 refuses files the player cannot play, with a clear message.
+Conversion through ffmpeg (installed separately, not shipped) is the first feature after v1.
+Why: keeps a large external dependency out of v1.
+
+**Q11 Deletes and failures.** Before deleting, the app copies the file to a local trash folder kept
+30 days and restorable. If the player is unplugged mid-queue: stop, report what was and was not done,
+remove any half-copied file on the next connect. See ADR 0004.
+Why: MTP has no recycle bin, so every delete would otherwise be permanent.
+
+**Q12 Other content.** Three tabs: Music, Audiobooks, Recordings (export to PC and delete).
+Sony system files are on a protected list: never shown, never modified.
+Why: the player has these areas; touching system files could break it.
+
+**Q13 Layout.** One pane: the player's folder tree, a queue panel for transfers.
+Songs are added by dragging from Explorer or with "Add files". Follows the Windows light or dark theme.
+Why: Explorer already browses the PC.
+
+**Q14 Device support.** Read formats and depth from `capability_00.xml`; hard-code nothing.
+If the file is missing: MP3 only, depth 6. Tested only on the NWZ-B172F. See ADR 0005.
+Why: other MTP Walkmans then work at little extra cost.
+
+**Q15 Install and releases.** `install.ps1` publishes a self-contained exe to
+`%LOCALAPPDATA%\Programs\TuneDeck\` and adds a Start menu shortcut. No admin rights.
+Roll back by checking out an earlier tag and running it again.
+Releases are git tags plus CHANGELOG entries; binaries on GitHub Releases only when the owner decides.
+
+**Q16 Build order.** One step per session:
+1. Scaffold: solution, CI, ADRs, docs
+2. Connect and browse, read-only; Device page with storage and capability file
+3. Add, delete (to trash), move, rename; transfer queue; unplug handling
+4. Tag editing, on add and on device
+5. Auto-arrange and clean-up, with preview
+6. Audiobooks and Recordings tabs; Device page warnings
+7. Polish and v1.0.0
+
+The device is reached through an interface with a fake for unit tests (CI has no Walkman).
+Each step that touches the device also has a manual checklist run against the real player.
+Why: read-only until step 3, so nothing on the player can be harmed while the basics are built.
