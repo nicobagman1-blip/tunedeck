@@ -1,5 +1,7 @@
+using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Devices;
 using TuneDeck.Core.Logging;
+using TuneDeck.Core.Transfers;
 
 namespace TuneDeck.Core.Browsing;
 
@@ -14,6 +16,9 @@ public enum ConnectionChange
 
     /// <summary>The player was unplugged.</summary>
     Disconnected,
+
+    /// <summary>Still connected; the player was read again after a change.</summary>
+    Reread,
 }
 
 /// <summary>The outcome of a refresh.</summary>
@@ -24,10 +29,11 @@ public sealed record RefreshResult(ConnectionChange Change, DeviceSnapshot? Snap
 /// <summary>
 /// Keeps track of the connected player across plug and unplug. Thread-safe; call
 /// <see cref="Refresh"/> off the UI thread whenever Windows reports a device change.
+/// It also hands the player to the transfer queue, one change at a time.
 /// </summary>
 /// <param name="discovery">Device discovery.</param>
 /// <param name="log">Log for connects, disconnects and skipped devices.</param>
-public sealed class PlayerConnection(IDeviceDiscovery discovery, IAppLog log) : IDisposable
+public sealed class PlayerConnection(IDeviceDiscovery discovery, IAppLog log) : IPlayerSession, IDisposable
 {
     private readonly Lock _gate = new();
     private IDeviceStorage? _storage;
@@ -35,9 +41,11 @@ public sealed class PlayerConnection(IDeviceDiscovery discovery, IAppLog log) : 
 
     /// <summary>
     /// Checks which devices are plugged in, drops a player that is gone and reads a newly found one.
+    /// A newly found player is first cleared of unfinished uploads (threat model T5).
     /// Throws <see cref="DeviceException"/> if the device fails; the connection is then reset.
     /// </summary>
-    public RefreshResult Refresh()
+    /// <param name="reread">Read a still-connected player again, after changes were made to it.</param>
+    public RefreshResult Refresh(bool reread = false)
     {
         lock (_gate)
         {
@@ -48,7 +56,13 @@ public sealed class PlayerConnection(IDeviceDiscovery discovery, IAppLog log) : 
                 {
                     if (devices.Any(d => d.Id == _storage.Device.Id))
                     {
-                        return new RefreshResult(ConnectionChange.Unchanged, _snapshot);
+                        if (!reread)
+                        {
+                            return new RefreshResult(ConnectionChange.Unchanged, _snapshot);
+                        }
+
+                        _snapshot = new DeviceBrowser(_storage).Load();
+                        return new RefreshResult(ConnectionChange.Reread, _snapshot);
                     }
 
                     log.Info($"Player '{_storage.Device.FriendlyName}' was unplugged.");
@@ -63,6 +77,7 @@ public sealed class PlayerConnection(IDeviceDiscovery discovery, IAppLog log) : 
                 }
 
                 _storage = storage;
+                PartialFiles.RemoveLeftovers(storage, log);
                 _snapshot = new DeviceBrowser(storage).Load();
                 log.Info($"Connected to '{storage.Device.FriendlyName}'; capability: {_snapshot.Capability.Source}"
                     + (_snapshot.Capability.FallbackReason is { } reason ? $" ({reason})" : string.Empty) + ".");
@@ -73,6 +88,21 @@ public sealed class PlayerConnection(IDeviceDiscovery discovery, IAppLog log) : 
                 Reset();
                 throw;
             }
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Use(string deviceId, Action<IDeviceStorage, DeviceCapability> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        lock (_gate)
+        {
+            if (_storage is null || _snapshot is null || _storage.Device.Id != deviceId)
+            {
+                throw new DeviceException("The player the change was planned for is no longer connected.");
+            }
+
+            action(_storage, _snapshot.Capability);
         }
     }
 

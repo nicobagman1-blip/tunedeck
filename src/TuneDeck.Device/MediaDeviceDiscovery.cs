@@ -47,7 +47,7 @@ public sealed class MediaDeviceDiscovery : IDeviceDiscovery
 
             try
             {
-                // Read access and read sharing only: nothing in this step may change the player.
+                // Read-only until a change asks for write access (MediaDeviceStorage.AllowWrites).
                 match.Connect(MediaDeviceAccess.GenericRead, MediaDeviceShare.Read, enableCache: true);
                 MediaDriveInfo drive = match.GetDrives()?.FirstOrDefault()
                     ?? throw new DeviceException($"Device '{device.FriendlyName}' shows no storage.");

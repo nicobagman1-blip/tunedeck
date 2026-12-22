@@ -19,6 +19,7 @@ including in the middle of a copy. Sony system files in the device root must nev
 | Unexpected error | Generic message to the user; details to the log | The operation stops; the device is re-read. |
 
 - Uploads go to a temporary name first and are renamed when complete, so a partial file is recognisable.
+  How writes, moves and temporary names work in detail: ADR 0006.
 - Logs go to `%LOCALAPPDATA%\TuneDeck\logs\`. They hold paths and error details, never tag contents
   beyond file names, and nothing from the user's PC outside the files being transferred.
 

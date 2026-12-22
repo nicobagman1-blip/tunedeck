@@ -1,11 +1,21 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
+using TuneDeck.App.Dialogs;
 using TuneDeck.App.ViewModels;
+using TuneDeck.Core;
+using TuneDeck.Core.Trash;
 
 namespace TuneDeck.App;
 
-/// <summary>Main window: the player's tabs and Device page; follows plug and unplug.</summary>
+/// <summary>Main window: the player's tabs, Trash and Device pages and the transfer queue; follows plug and unplug.</summary>
 public partial class MainWindow : Window
 {
     private const int WmDeviceChange = 0x0219;
@@ -72,4 +82,198 @@ public partial class MainWindow : Window
 
     private async void OnRetryClick(object sender, RoutedEventArgs e) =>
         await _viewModel.RefreshAsync().ConfigureAwait(true);
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (!_viewModel.IsQueueRunning)
+        {
+            return;
+        }
+
+        MessageBoxResult answer = MessageBox.Show(
+            this,
+            "Transfers are still running. If you close now, the file being copied is not finished; TuneDeck removes the unfinished copy the next time the player connects.\n\nClose anyway?",
+            Product.Name,
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+        e.Cancel = answer != MessageBoxResult.Yes;
+    }
+
+    private static AreaViewModel? AreaOf(object sender) => (sender as FrameworkElement)?.DataContext as AreaViewModel;
+
+    private void OnTreeSelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (AreaOf(sender) is { } area)
+        {
+            area.Selected = e.NewValue as NodeViewModel;
+        }
+    }
+
+    private void OnTreeKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Delete)
+        {
+            OnDeleteClick(sender, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F2)
+        {
+            OnRenameClick(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void OnAddFilesClick(object sender, RoutedEventArgs e)
+    {
+        if (AreaOf(sender) is not { CanAdd: true, TargetFolder: { } target })
+        {
+            return;
+        }
+
+        string patterns = string.Join(";", _viewModel.Formats.Select(f => "*." + f));
+        var dialog = new OpenFileDialog
+        {
+            Title = $"Add files to {target}",
+            Multiselect = true,
+            Filter = $"Songs the player can play ({patterns})|{patterns}|All files (*.*)|*.*",
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            _viewModel.Add(dialog.FileNames, target);
+        }
+    }
+
+    private void OnNewFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (AreaOf(sender) is not { CanAdd: true, TargetFolder: { } parent })
+        {
+            return;
+        }
+
+        var prompt = new NamePromptWindow("New folder", $"Name of the new folder in {parent}:", "Create", "New folder") { Owner = this };
+        if (prompt.ShowDialog() == true)
+        {
+            _viewModel.NewFolder(parent, prompt.EnteredName);
+        }
+    }
+
+    private void OnRenameClick(object sender, RoutedEventArgs e)
+    {
+        if (AreaOf(sender)?.Selected is not { } node)
+        {
+            return;
+        }
+
+        var prompt = new NamePromptWindow("Rename", $"New name for {node.Path}:", "Rename", node.Name) { Owner = this };
+        if (prompt.ShowDialog() == true && prompt.EnteredName != node.Name)
+        {
+            _viewModel.Rename(node, prompt.EnteredName);
+        }
+    }
+
+    private void OnMoveClick(object sender, RoutedEventArgs e)
+    {
+        if (AreaOf(sender) is not { Selected: { } node, Root: { } root })
+        {
+            return;
+        }
+
+        var picker = new FolderPickerWindow("Move to", $"Choose the folder to move {node.Name} into:", "Move here", root) { Owner = this };
+        if (picker.ShowDialog() != true || picker.PickedFolder is not { } target)
+        {
+            return;
+        }
+
+        MessageBoxResult answer = MessageBox.Show(
+            this,
+            $"Move {node.Path} to {target}?\n\nThe player can't move files, so TuneDeck copies each file to its new place, checks the copy, and only then removes the original.",
+            "Move",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question,
+            MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes)
+        {
+            _viewModel.Move(node, target);
+        }
+    }
+
+    private void OnDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (AreaOf(sender)?.Selected is not { } node)
+        {
+            return;
+        }
+
+        string what = node.IsFolder ? $"the folder {node.Path} and everything in it" : node.Path;
+        MessageBoxResult answer = MessageBox.Show(
+            this,
+            $"Delete {what}?\n\nEach file is first copied to the trash on this PC and can be restored for {TrashStore.RetentionDays} days.",
+            "Delete",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question,
+            MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes)
+        {
+            _viewModel.Delete(node);
+        }
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        bool files = e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = files && AreaOf(sender) is { CanAdd: true } ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (AreaOf(sender) is not { CanAdd: true, RootPath: { } root }
+            || e.Data.GetData(DataFormats.FileDrop) is not string[] paths
+            || paths.Length == 0)
+        {
+            return;
+        }
+
+        string target = FindNode(e.OriginalSource as DependencyObject)?.TargetFolder ?? root;
+        _viewModel.Add(paths, target);
+    }
+
+    // The tree item under the mouse: the drop goes into that folder, or the folder of that file.
+    private static NodeViewModel? FindNode(DependencyObject? element)
+    {
+        while (element is not null and not TreeViewItem)
+        {
+            element = element is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(element)
+                : LogicalTreeHelper.GetParent(element);
+        }
+
+        return (element as TreeViewItem)?.DataContext as NodeViewModel;
+    }
+
+    private void OnRestoreClick(object sender, RoutedEventArgs e)
+    {
+        List<TrashEntry> selected = TrashList.SelectedItems.OfType<TrashEntry>().ToList();
+        if (selected.Count == 0)
+        {
+            MessageBox.Show(this, "Select the files to restore first.", "Restore", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        _viewModel.Restore(selected);
+    }
+
+    private void OnOpenTrashClick(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(_viewModel.Trash.FolderPath);
+        var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+        start.ArgumentList.Add(_viewModel.Trash.FolderPath);
+        Process.Start(start)?.Dispose();
+    }
+
+    private void OnStopClick(object sender, RoutedEventArgs e) => _viewModel.StopQueue();
+
+    private void OnClearFinishedClick(object sender, RoutedEventArgs e) => _viewModel.ClearFinished();
 }

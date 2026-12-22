@@ -1,0 +1,183 @@
+using TuneDeck.Core.Browsing;
+using TuneDeck.Core.Devices;
+using TuneDeck.Core.Trash;
+
+namespace TuneDeck.Core.Transfers;
+
+/// <summary>
+/// Turns what the user asked for into queue items. The rules are checked here already, against the
+/// snapshot, so a refusal shows at once; each operation checks again against the live player.
+/// </summary>
+public static class TransferPlanner
+{
+    /// <summary>Most files one drop or "Add files" may queue.</summary>
+    public const int MaxFilesPerAdd = 5000;
+
+    /// <summary>Refusal for a dropped path that is neither a file nor a folder.</summary>
+    public const string LocalMissing = "This file or folder is no longer on the PC.";
+
+    /// <summary>Refusal for files past <see cref="MaxFilesPerAdd"/>.</summary>
+    public const string TooMany = "Too many files at once. Add them in smaller batches.";
+
+    private static readonly EnumerationOptions FolderScan = new()
+    {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+    };
+
+    /// <summary>
+    /// Plans adding files and folders from the PC to a folder. A dropped folder keeps its structure;
+    /// its hidden and system files are skipped.
+    /// </summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="localPaths">Files and folders on the PC.</param>
+    /// <param name="targetFolder">Folder on the player.</param>
+    public static IReadOnlyList<TransferItem> Add(DeviceSnapshot player, IEnumerable<string> localPaths, string targetFolder)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(localPaths);
+        List<(string File, string Folder)> files = [];
+        List<TransferItem> items = [];
+        foreach (string localPath in localPaths)
+        {
+            string full = Path.GetFullPath(localPath);
+            if (File.Exists(full))
+            {
+                files.Add((full, targetFolder));
+            }
+            else if (Directory.Exists(full))
+            {
+                string top = Path.GetFileName(Path.TrimEndingDirectorySeparator(full));
+                files.AddRange(Directory.EnumerateFiles(full, "*", FolderScan)
+                    .Order(StringComparer.OrdinalIgnoreCase)
+                    .Select(file => (file, FolderFor(targetFolder, top, Path.GetRelativePath(full, Path.GetDirectoryName(file)!)))));
+            }
+            else
+            {
+                items.Add(TransferItem.Refusal($"Add {Path.GetFileName(full)}", player.Device.Id, LocalMissing));
+            }
+        }
+
+        foreach ((string file, string folder) in files.Take(MaxFilesPerAdd))
+        {
+            string title = $"Add {Path.GetFileName(file)} to {folder}";
+            string? problem = folder.Length == 0
+                ? TransferRules.InvalidName
+                : TransferRules.CheckAdd(player.Capability, Path.GetFileName(file), folder);
+            items.Add(problem is null
+                ? TransferItem.Planned(title, player.Device.Id, (ops, progress, _) => ops.AddFile(file, folder, progress))
+                : TransferItem.Refusal(title, player.Device.Id, problem));
+        }
+
+        if (files.Count > MaxFilesPerAdd)
+        {
+            items.Add(TransferItem.Refusal($"Add {files.Count - MaxFilesPerAdd} more files", player.Device.Id, TooMany));
+        }
+
+        return items;
+    }
+
+    /// <summary>Plans creating a folder.</summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="parent">Folder to create it in.</param>
+    /// <param name="name">Name of the new folder.</param>
+    public static TransferItem NewFolder(DeviceSnapshot player, string parent, string name)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return Plan(
+            player,
+            $"New folder {name} in {parent}",
+            TransferRules.CheckNewFolder(player.Capability, parent, name),
+            (ops, _, _) => ops.CreateFolder(parent, name));
+    }
+
+    /// <summary>Plans deleting a file or folder (to the trash).</summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="node">The file or folder.</param>
+    public static TransferItem Delete(DeviceSnapshot player, FolderNode node)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(node);
+        return Plan(
+            player,
+            $"Delete {node.Path} (to the trash)",
+            TransferRules.CheckExisting(player.Capability, node.Path),
+            (ops, progress, cancel) => ops.Delete(node.Path, progress, cancel));
+    }
+
+    /// <summary>Plans renaming a file or folder.</summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="node">The file or folder.</param>
+    /// <param name="newName">The new name.</param>
+    public static TransferItem Rename(DeviceSnapshot player, FolderNode node, string newName)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(node);
+        return Plan(
+            player,
+            $"Rename {node.Path} to {newName}",
+            TransferRules.CheckRename(player.Capability, node.Path, node.IsFolder, newName),
+            (ops, _, _) => ops.Rename(node.Path, newName));
+    }
+
+    /// <summary>Plans moving a file or folder to another folder in the same tab.</summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="node">The file or folder.</param>
+    /// <param name="targetFolder">Folder to move it into.</param>
+    public static TransferItem Move(DeviceSnapshot player, FolderNode node, string targetFolder)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(node);
+        return Plan(
+            player,
+            $"Move {node.Path} to {targetFolder}",
+            TransferRules.CheckMove(player.Capability, node.Path, node.IsFolder, LevelsInside(node), targetFolder),
+            (ops, progress, cancel) => ops.Move(node.Path, targetFolder, progress, cancel));
+    }
+
+    /// <summary>Plans putting a file from the trash back where it was.</summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="entry">The trash entry.</param>
+    public static TransferItem Restore(DeviceSnapshot player, TrashEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(entry);
+        return Plan(
+            player,
+            $"Restore {entry.OriginalPath}",
+            TransferRules.CheckAdd(player.Capability, entry.Name, DevicePath.Parent(entry.OriginalPath)),
+            (ops, progress, _) => ops.Restore(entry, progress));
+    }
+
+    /// <summary>How many folder levels a folder node contains (0 if it has no subfolders).</summary>
+    /// <param name="node">A folder node.</param>
+    public static int LevelsInside(FolderNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return node.Children.Where(c => c.IsFolder).Select(c => 1 + LevelsInside(c)).DefaultIfEmpty(0).Max();
+    }
+
+    private static TransferItem Plan(DeviceSnapshot player, string title, string? problem, Action<PlayerOperations, IProgress<double>, CancellationToken> work) =>
+        problem is null
+            ? TransferItem.Planned(title, player.Device.Id, work)
+            : TransferItem.Refusal(title, player.Device.Id, problem);
+
+    // A PC folder name the player can't store makes the whole subfolder unusable: returns "" to refuse.
+    private static string FolderFor(string targetFolder, string top, string relative)
+    {
+        IEnumerable<string> names = new[] { top }.Concat(relative == "." ? [] : relative.Split(Path.DirectorySeparatorChar));
+        string folder = DevicePath.Normalize(targetFolder);
+        foreach (string name in names)
+        {
+            if (!DevicePath.IsValidNewName(name))
+            {
+                return string.Empty;
+            }
+
+            folder = DevicePath.Combine(folder, name);
+        }
+
+        return folder;
+    }
+}

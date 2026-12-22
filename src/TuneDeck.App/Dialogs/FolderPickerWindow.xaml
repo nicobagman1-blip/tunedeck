@@ -1,0 +1,24 @@
+<Window x:Class="TuneDeck.App.Dialogs.FolderPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:TuneDeck.App.ViewModels"
+        Width="460" Height="480" MinWidth="360" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <DockPanel Margin="16">
+    <TextBlock x:Name="Prompt" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" />
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+      <Button x:Name="OkButton" IsDefault="True" MinWidth="88" IsEnabled="False" Click="OnOkClick" />
+      <Button Content="Cancel" IsCancel="True" MinWidth="88" Margin="8,0,0,0" />
+    </StackPanel>
+    <TreeView x:Name="Folders" SelectedItemChanged="OnSelectedItemChanged">
+      <TreeView.Resources>
+        <HierarchicalDataTemplate DataType="{x:Type vm:NodeViewModel}" ItemsSource="{Binding Folders}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8B7;" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+          </StackPanel>
+        </HierarchicalDataTemplate>
+      </TreeView.Resources>
+    </TreeView>
+  </DockPanel>
+</Window>

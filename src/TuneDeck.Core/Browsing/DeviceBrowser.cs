@@ -1,5 +1,6 @@
 using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Devices;
+using TuneDeck.Core.Transfers;
 
 namespace TuneDeck.Core.Browsing;
 
@@ -13,11 +14,13 @@ public sealed class DeviceBrowser(IDeviceStorage storage)
     /// <summary>Folder levels read below an area's folder; well past the player's own limit of 6.</summary>
     public const int MaxTreeDepth = 16;
 
-    /// <summary>Lists a folder, folders first, without protected system files or unsafe names.</summary>
+    /// <summary>Lists a folder, folders first, without protected system files, unsafe names or unfinished uploads.</summary>
     /// <param name="path">Folder path.</param>
     public IReadOnlyList<DeviceEntry> ListFolder(string path) =>
         storage.ListFolder(path)
-            .Where(e => DevicePath.IsSafeName(e.Name) && !ProtectedFiles.IsProtected(path, e.Name))
+            .Where(e => DevicePath.IsSafeName(e.Name)
+                && !ProtectedFiles.IsProtected(path, e.Name)
+                && !(PartialFiles.IsPartial(e.Name) && !e.IsFolder))
             .OrderByDescending(e => e.IsFolder)
             .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
