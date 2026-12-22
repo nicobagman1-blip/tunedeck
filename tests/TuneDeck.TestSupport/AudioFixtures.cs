@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace TuneDeck.Tags.Tests;
+namespace TuneDeck.TestSupport;
 
 /// <summary>
 /// Tiny audio files built byte by byte, so no binary fixtures (or anyone's music) live in the repo:

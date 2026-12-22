@@ -1,4 +1,4 @@
-namespace TuneDeck.Core.Tests.Fakes;
+namespace TuneDeck.TestSupport;
 
 /// <summary>Ready-made fake players.</summary>
 public static class Players

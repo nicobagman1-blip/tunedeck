@@ -1,6 +1,6 @@
 using TuneDeck.Core.Devices;
 
-namespace TuneDeck.Core.Tests.Fakes;
+namespace TuneDeck.TestSupport;
 
 /// <summary>Discovery over a changeable set of fake players; each Open hands out a fresh storage.</summary>
 public sealed class FakeDiscovery : IDeviceDiscovery

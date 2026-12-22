@@ -1,7 +1,7 @@
 using TuneDeck.Core.Arrange;
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Tags;
-using TuneDeck.Core.Tests.Fakes;
+using TuneDeck.TestSupport;
 
 namespace TuneDeck.Core.Tests.Arrange;
 

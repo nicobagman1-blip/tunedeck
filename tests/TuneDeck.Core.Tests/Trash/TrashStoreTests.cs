@@ -1,5 +1,5 @@
 using TuneDeck.Core.Devices;
-using TuneDeck.Core.Tests.Fakes;
+using TuneDeck.TestSupport;
 
 namespace TuneDeck.Core.Tests.Trash;
 

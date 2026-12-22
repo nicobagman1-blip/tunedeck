@@ -15,5 +15,6 @@
   <ItemGroup>
     <!-- The ATL adapter against small audio files built in the tests; no device involved. -->
     <ProjectReference Include="..\..\src\TuneDeck.Tags\TuneDeck.Tags.csproj" />
+    <ProjectReference Include="..\TuneDeck.TestSupport\TuneDeck.TestSupport.csproj" />
   </ItemGroup>
 </Project>

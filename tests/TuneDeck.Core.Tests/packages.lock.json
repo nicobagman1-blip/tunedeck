@@ -131,6 +131,12 @@
       },
       "tunedeck.core": {
         "type": "Project"
+      },
+      "tunedeck.testsupport": {
+        "type": "Project",
+        "dependencies": {
+          "TuneDeck.Core": "[0.1.0, )"
+        }
       }
     }
   }

@@ -3,7 +3,7 @@ using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Transfers;
 using TuneDeck.Core.Trash;
 
-namespace TuneDeck.Core.Tests.Fakes;
+namespace TuneDeck.TestSupport;
 
 /// <summary>A fake Walkman, a temporary PC folder with trash and staging, and the operations over them.</summary>
 public sealed class Bench : IDisposable

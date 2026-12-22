@@ -6,8 +6,11 @@
     <Project Path="src/TuneDeck.Tags/TuneDeck.Tags.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/TuneDeck.App.Tests/TuneDeck.App.Tests.csproj" />
     <Project Path="tests/TuneDeck.Core.Tests/TuneDeck.Core.Tests.csproj" />
     <Project Path="tests/TuneDeck.Device.Tests/TuneDeck.Device.Tests.csproj" />
+    <Project Path="tests/TuneDeck.Player.Tests/TuneDeck.Player.Tests.csproj" />
     <Project Path="tests/TuneDeck.Tags.Tests/TuneDeck.Tags.Tests.csproj" />
+    <Project Path="tests/TuneDeck.TestSupport/TuneDeck.TestSupport.csproj" />
   </Folder>
 </Solution>

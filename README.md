@@ -44,6 +44,15 @@ dotnet build TuneDeck.slnx -c Release --no-restore
 dotnet test --solution TuneDeck.slnx -c Release --no-build
 ```
 
+The real-player tests skip unless asked for. To run them, plug in the Walkman, quit TuneDeck, then:
+
+```powershell
+$env:TUNEDECK_PLAYER_TESTS = "1"; dotnet test --project tests/TuneDeck.Player.Tests -c Release
+```
+
+They take about half a minute, write only to two `TD-…` test folders made for the run, remove them, and
+fail if anything else in the Music folder changed.
+
 ## Install
 
 Quit TuneDeck if it is running, then from the repo root:
@@ -73,7 +82,10 @@ from the Trash tab), `Staging\` holds copies briefly during moves, tag edits and
 | `tests/TuneDeck.Core.Tests` | Unit tests for Core, against a fake player |
 | `tests/TuneDeck.Device.Tests` | Tests of the adapter's own logic (no device needed) |
 | `tests/TuneDeck.Tags.Tests` | Tag adapter tests on MP3 and WMA files built in the tests |
-| `docs/design-log.md` | Design decisions (Q1-Q17) |
+| `tests/TuneDeck.App.Tests` | The app's view models end to end, over the fake player |
+| `tests/TuneDeck.Player.Tests` | Opt-in tests against the real player (see Test) |
+| `tests/TuneDeck.TestSupport` | Fake player, fake tag files and test audio shared by the tests |
+| `docs/design-log.md` | Design decisions (Q1-Q19) |
 | `docs/adr/` | Architecture decision records |
 | `docs/threat-model.md` | Threat model |
 

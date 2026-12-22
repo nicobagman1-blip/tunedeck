@@ -2,8 +2,8 @@ using TuneDeck.Core.Arrange;
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Devices;
 using TuneDeck.Core.Tags;
-using TuneDeck.Core.Tests.Fakes;
 using TuneDeck.Core.Transfers;
+using TuneDeck.TestSupport;
 
 namespace TuneDeck.Core.Tests.Transfers;
 
