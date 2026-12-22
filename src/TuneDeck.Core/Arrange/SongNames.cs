@@ -51,7 +51,15 @@ public static partial class SongNames
     public static string StripNoise(string? text)
     {
         string clean = TagRules.CleanText(text);
-        string stripped = Bracketed().Replace(clean, m => IsNoise(m.Groups["inner"].Value) || IsVideoId(m.Value) ? " " : m.Value);
+        if (!clean.Contains(' ', StringComparison.Ordinal) && clean.Count(c => c == '_') >= 2)
+        {
+            // Some download sites write "Artist_-_Title": underscores are the spaces (one alone, as in "12_Title", is not).
+            clean = TagRules.CleanText(clean.Replace('_', ' '));
+        }
+
+        string stripped = Bracketed().Replace(
+            clean,
+            m => IsNoise(m.Groups["inner"].Value) || IsVideoId(m.Value) || SiteTag().IsMatch(m.Groups["inner"].Value) ? " " : m.Value);
         stripped = TagRules.CleanText(stripped);
         while (TrailingPart().Match(stripped) is { Success: true } part && IsNoise(part.Groups["tail"].Value))
         {
@@ -204,6 +212,10 @@ public static partial class SongNames
 
     [GeneratedRegex(@"\s+[-\u2013\u2014]{1,2}\s+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex ArtistSeparator();
+
+    // A download site's name such as "(mp3.pm)" or "[www.example.com]"; a fixed list of endings keeps "(Mr.Big)".
+    [GeneratedRegex(@"^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|net|org|ru|pm|info|me|io|to|cc|fm|co|biz|tv|eu|uk|de|fi)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 200)]
+    private static partial Regex SiteTag();
 
     [GeneratedRegex(@"[\p{L}\p{N}]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex Words();

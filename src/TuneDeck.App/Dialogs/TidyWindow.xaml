@@ -1,7 +1,7 @@
 <Window x:Class="TuneDeck.App.Dialogs.TidyWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Tidy up" Width="1000" Height="620" MinWidth="640" MinHeight="380"
+        Title="Tidy up" Width="1240" Height="700" MinWidth="720" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <Window.Resources>
     <BooleanToVisibilityConverter x:Key="Visible" />
@@ -10,10 +10,10 @@
     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8">
       <Run Text="Tidy up" /> <Run Text="{Binding ScopeText, Mode=OneWay}" /><Run Text=". Check every change; nothing on the player changes until you click Apply." />
     </TextBlock>
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8" IsEnabled="{Binding HasPreview}">
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsEnabled="{Binding HasPreview}">
       <CheckBox Content="Clean up: remove &quot;(Official Video)&quot; and similar from names and titles; fill empty tags from &quot;Artist - Title&quot; names"
-                IsChecked="{Binding CleanUp}" Margin="0,0,16,0" VerticalAlignment="Center" />
-      <CheckBox Content="Arrange into Artist\Album\NN - Title" IsChecked="{Binding Arrange}" VerticalAlignment="Center" />
+                IsChecked="{Binding CleanUp}" Margin="0,0,0,4" />
+      <CheckBox Content="Arrange into Artist\Album\NN - Title (songs without an album go to Artist\Singles)" IsChecked="{Binding Arrange}" />
     </StackPanel>
 
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
@@ -43,7 +43,7 @@
           <DataGrid ItemsSource="{Binding Preview.Rows}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                     HeadersVisibility="Column" IsReadOnly="True" SelectionMode="Extended">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Header="Apply" Width="50">
+              <DataGridTemplateColumn Header="Apply" Width="SizeToHeader" MinWidth="56">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <CheckBox IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" />

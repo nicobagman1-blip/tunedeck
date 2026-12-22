@@ -24,6 +24,9 @@ public class SongNamesTests
     [InlineData("Song | Official Audio", "Song")]
     [InlineData("Song [dQw4w9WgXcQ]", "Song")]
     [InlineData("Song (feat. Someone) (Official Video)", "Song (feat. Someone)")]
+    [InlineData("Song (mp3.pm)", "Song")]
+    [InlineData("Song [www.Example.com]", "Song")]
+    [InlineData("Snake_Case_Title", "Snake Case Title")]
     public void StripNoise_RemovesVideoSiteNoise(string input, string expected) =>
         Assert.Equal(expected, SongNames.StripNoise(input));
 
@@ -37,6 +40,8 @@ public class SongNamesTests
     [InlineData("Video Killed the Radio Star")]
     [InlineData("Official")]
     [InlineData("(Official Video)")]
+    [InlineData("Song (Mr.Big)")]
+    [InlineData("Has spaces_and_underscores")]
     public void StripNoise_KeepsRealInformation(string input) =>
         Assert.Equal(input, SongNames.StripNoise(input));
 
@@ -62,6 +67,7 @@ public class SongNamesTests
     [InlineData("Artist-Title.mp3", "", "Artist-Title", null)]
     [InlineData(" - Title.mp3", "", "Title", null)]
     [InlineData("Artist - .mp3", "", "Artist", null)]
+    [InlineData("Lost_Society_-_No_Absolution_2020_(mp3.pm).mp3", "Lost Society", "No Absolution 2020", null)]
     public void Parse_SplitsArtistTitleAndTrack(string fileName, string artist, string title, int? track)
     {
         NameParts parts = SongNames.Parse(fileName);
