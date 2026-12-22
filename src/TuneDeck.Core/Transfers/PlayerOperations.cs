@@ -1,3 +1,4 @@
+using TuneDeck.Core.Arrange;
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Devices;
@@ -34,6 +35,9 @@ public sealed class PlayerOperations
 
     /// <summary>Refusal for a trash copy that does not match its record.</summary>
     public const string TrashDamaged = "The copy in the trash is missing or damaged.";
+
+    /// <summary>Refusal for removing a folder that holds files again.</summary>
+    public const string NotEmpty = "This folder isn't empty, so it is left as it is.";
 
     // Rough shares of a tag edit's time, for progress: download, upload, copy to the trash; then the rename.
     private const double DownloadShare = 0.3;
@@ -313,6 +317,133 @@ public sealed class PlayerOperations
 
         _trash.Remove(entry);
         _log.Info($"Restored '{entry.OriginalPath}' from the trash.");
+    }
+
+    /// <summary>
+    /// Applies one song's tidy-up change (Q9): a new place or name, new tags, or both, in one pass. A rename
+    /// alone is done in place. Otherwise the song is copied to staging, its tags are written there, the copy is
+    /// uploaded under the temporary name and verified; when the new name differs from the old one it gets its
+    /// name before the old copy goes (to the trash if the tags changed, else deleted, as in a move), so at
+    /// every step the song is playable at its old place, its new one, or both. When the name stays the same,
+    /// the old copy goes to the trash first, as in a tag edit (ADR 0007). Nothing is ever overwritten.
+    /// </summary>
+    /// <param name="change">The planned change.</param>
+    /// <param name="progress">Receives the fraction done.</param>
+    public void Tidy(SongChange change, IProgress<double>? progress)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        string folder = DevicePath.Parent(change.NewPath);
+        string name = DevicePath.Name(change.NewPath);
+        TagEdit? edit = change.Edit;
+        Refuse(TidyPlanner.CheckChange(_capability, change));
+        if (edit is null && !change.Moves)
+        {
+            Rename(change.Path, name);
+            return;
+        }
+
+        using StagingFolder staging = StagingFolder.Create(_staging, _log);
+        using (_storage.AllowWrites())
+        {
+            DeviceEntry entry = FindSong(change.Path);
+            string target = EnsureFolder(folder);
+            bool sameName = !change.Moves && string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase);
+            if (!sameName)
+            {
+                RequireFree(target, name);
+            }
+
+            string copy = staging.FileFor(entry.Name);
+            DeviceDownload.ToFile(_storage, change.Path, copy, entry.Size);
+            progress?.Report(DownloadShare);
+            bool tagsChanged = edit is not null && ApplyTags(copy, entry.Name, edit);
+            if (!tagsChanged && !change.Moves)
+            {
+                RenameInPlace(change.Path, entry.Name, name);
+                return;
+            }
+
+            string temp;
+            using (var source = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                temp = UploadToTemp(source, target, name, new PartProgress(progress, DownloadShare, UploadShare));
+            }
+
+            if (sameName)
+            {
+                ReplaceInPlace(change.Path, entry, temp, name);
+            }
+            else
+            {
+                _storage.Rename(temp, name);
+                progress?.Report(TrashShare);
+                RemoveOriginal(change.Path, entry.Size, tagsChanged);
+            }
+        }
+
+        _log.Info($"Tidied '{change.Path}' to '{change.NewPath}'{(edit is null ? string.Empty : " with new tags")}.");
+    }
+
+    /// <summary>Removes a folder emptied by a tidy-up; refused, and left alone, if it holds any file now.</summary>
+    /// <param name="path">The folder.</param>
+    public void RemoveEmptyFolder(string path)
+    {
+        Refuse(TransferRules.CheckExisting(_capability, path));
+        using (_storage.AllowWrites())
+        {
+            if (Find(path) is not { IsFolder: true })
+            {
+                throw new TransferRefusedException(NotOnPlayer);
+            }
+
+            FolderContents contents = ReadFolder(path);
+            if (contents.Files.Count > 0)
+            {
+                throw new TransferRefusedException(NotEmpty);
+            }
+
+            RemoveFolders(contents);
+        }
+
+        _log.Info($"Removed empty folder '{path}'.");
+    }
+
+    // Tags were already as asked and the song stays in its folder: at most a rename is left.
+    private void RenameInPlace(string path, string oldName, string newName)
+    {
+        if (!string.Equals(oldName, newName, StringComparison.Ordinal))
+        {
+            _storage.Rename(path, newName);
+        }
+    }
+
+    // Same folder, same name: the old copy must go before the new one can take its name (ADR 0007 order).
+    private void ReplaceInPlace(string path, DeviceEntry entry, string temp, string name)
+    {
+        try
+        {
+            _trash.MoveToTrash(_storage, path, entry.Size);
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
+        }
+
+        _storage.Rename(temp, name);
+    }
+
+    // The verified copy already has its name; the old one goes to the trash if its tags differ, else as in a move.
+    private void RemoveOriginal(string path, long size, bool tagsChanged)
+    {
+        if (tagsChanged)
+        {
+            _trash.MoveToTrash(_storage, path, size);
+        }
+        else
+        {
+            _storage.DeleteFile(path);
+        }
     }
 
     private static void Refuse(string? reason)

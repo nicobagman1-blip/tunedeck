@@ -1,3 +1,4 @@
+using TuneDeck.Core.Arrange;
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Devices;
 using TuneDeck.Core.Tags;
@@ -139,6 +140,33 @@ public static class TransferPlanner
             .ToList();
     }
 
+    /// <summary>
+    /// Plans a confirmed tidy-up (Q9): one item per song the user kept ticked, then the emptied folders they
+    /// kept ticked, deepest first. Each song is checked again here and again when its turn comes.
+    /// </summary>
+    /// <param name="player">The connected player.</param>
+    /// <param name="changes">The ticked song changes.</param>
+    /// <param name="emptyFolders">The ticked folders to remove, from <see cref="TidyPlan.EmptiedFolders"/>.</param>
+    public static IReadOnlyList<TransferItem> Tidy(DeviceSnapshot player, IEnumerable<SongChange> changes, IEnumerable<string> emptyFolders)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(changes);
+        ArgumentNullException.ThrowIfNull(emptyFolders);
+        List<TransferItem> items = changes
+            .Select(change => Plan(
+                player,
+                TidyTitle(change),
+                TidyPlanner.CheckChange(player.Capability, change),
+                (ops, progress, _) => ops.Tidy(change, progress)))
+            .ToList();
+        items.AddRange(emptyFolders.Select(folder => Plan(
+            player,
+            $"Remove empty folder {folder}",
+            TransferRules.CheckExisting(player.Capability, folder),
+            (ops, _, _) => ops.RemoveEmptyFolder(folder))));
+        return items;
+    }
+
     /// <summary>Plans creating a folder.</summary>
     /// <param name="player">The connected player.</param>
     /// <param name="parent">Folder to create it in.</param>
@@ -218,6 +246,11 @@ public static class TransferPlanner
         ArgumentNullException.ThrowIfNull(node);
         return node.Children.Where(c => c.IsFolder).Select(c => 1 + LevelsInside(c)).DefaultIfEmpty(0).Max();
     }
+
+    private static string TidyTitle(SongChange change) =>
+        change.Moves || change.Renames
+            ? $"Tidy {change.Path} to {change.NewPath}{(change.ChangesTags ? " with new tags" : string.Empty)}"
+            : $"Change tags of {change.Path}";
 
     private static TransferItem Plan(DeviceSnapshot player, string title, string? problem, Action<PlayerOperations, IProgress<double>, CancellationToken> work) =>
         problem is null
