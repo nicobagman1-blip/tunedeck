@@ -13,10 +13,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The capability file read from the real NWZ-B172F, kept byte for byte. -->
-    <None Include="Capabilities\nwz-b172f-capability_00.xml" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\..\src\TuneDeck.Core\TuneDeck.Core.csproj" />
+    <ProjectReference Include="..\TuneDeck.TestSupport\TuneDeck.TestSupport.csproj" />
   </ItemGroup>
 </Project>

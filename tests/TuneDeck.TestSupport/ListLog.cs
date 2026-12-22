@@ -1,6 +1,6 @@
 using TuneDeck.Core.Logging;
 
-namespace TuneDeck.Core.Tests.Fakes;
+namespace TuneDeck.TestSupport;
 
 public sealed class ListLog : IAppLog
 {

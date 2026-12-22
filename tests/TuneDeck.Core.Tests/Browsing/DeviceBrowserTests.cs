@@ -1,7 +1,7 @@
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Capabilities;
 using TuneDeck.Core.Devices;
-using TuneDeck.Core.Tests.Fakes;
+using TuneDeck.TestSupport;
 
 namespace TuneDeck.Core.Tests.Browsing;
 

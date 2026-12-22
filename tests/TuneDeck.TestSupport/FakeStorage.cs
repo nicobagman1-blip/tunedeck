@@ -1,7 +1,7 @@
 using System.Text;
 using TuneDeck.Core.Devices;
 
-namespace TuneDeck.Core.Tests.Fakes;
+namespace TuneDeck.TestSupport;
 
 /// <summary>
 /// An in-memory player. Folders are implied by file paths or added explicitly. Writes behave like the

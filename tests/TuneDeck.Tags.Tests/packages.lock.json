@@ -144,6 +144,12 @@
           "z440.atl.core": "[8.1.0, )"
         }
       },
+      "tunedeck.testsupport": {
+        "type": "Project",
+        "dependencies": {
+          "TuneDeck.Core": "[0.1.0, )"
+        }
+      },
       "z440.atl.core": {
         "type": "CentralTransitive",
         "requested": "[8.1.0, )",

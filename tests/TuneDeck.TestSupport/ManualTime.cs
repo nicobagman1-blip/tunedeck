@@ -1,4 +1,4 @@
-namespace TuneDeck.Core.Tests.Fakes;
+namespace TuneDeck.TestSupport;
 
 /// <summary>A clock the test sets; local time is UTC so day folders are predictable.</summary>
 public sealed class ManualTime(DateTimeOffset now) : TimeProvider

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- Test fakes are not public API; doc generation stays on only so IDE0005 runs. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The capability file read from the real NWZ-B172F, kept byte for byte. -->
+    <None Include="Capabilities\nwz-b172f-capability_00.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TuneDeck.Core\TuneDeck.Core.csproj" />
+  </ItemGroup>
+</Project>

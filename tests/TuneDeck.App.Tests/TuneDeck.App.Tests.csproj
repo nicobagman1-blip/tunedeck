@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- Loads the app's view models, which live in a WPF assembly; no window is ever opened. -->
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <!-- Tests are not public API; doc generation stays on only so IDE0005 runs. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TuneDeck.App\TuneDeck.App.csproj" />
+    <ProjectReference Include="..\TuneDeck.TestSupport\TuneDeck.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using TuneDeck.Core.Tags;
 
-namespace TuneDeck.Core.Tests.Fakes;
+namespace TuneDeck.TestSupport;
 
 /// <summary>
 /// Tags kept as a first line in the file ("#TAGS title|artist|album|track"), so a tag edit really changes

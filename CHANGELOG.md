@@ -6,6 +6,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Automated checks replace the manual per-step checklist (Q19, ADR 0009): opt-in real-player tests
+  (`TUNEDECK_PLAYER_TESTS=1`) that change only folders made for the run and verify the rest of the player is
+  untouched, and view-model tests that drive the app's main window logic over the fake player.
+  Test fakes moved to a shared `tests/TuneDeck.TestSupport` library.
 - Tidy up (step 5, ADR 0008): for the selected Music folder or the whole tab, reads every song's tags and
   previews each change with a tick box: clean-up strips "(Official Video)", "[Lyrics]" and similar from names
   and titles and fills empty title, artist and track tags from "Artist - Title" names; arrange moves songs to

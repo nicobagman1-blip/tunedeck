@@ -84,7 +84,8 @@ Releases are git tags plus CHANGELOG entries; binaries on GitHub Releases only w
 7. Polish and v1.0.0
 
 The device is reached through an interface with a fake for unit tests (CI has no Walkman).
-Each step that touches the device also has a manual checklist run against the real player.
+Each step that touches the device also has a manual checklist run against the real player (replaced by
+automated checks in Q19).
 Why: read-only until step 3, so nothing on the player can be harmed while the basics are built.
 
 **Q17 Tag editing details** (step 4, decided 2026-12-22).
@@ -112,3 +113,17 @@ See ADR 0007.
   already empty are not touched.
 Why: one scan serves both actions and the preview; counting current names as taken trades a few numbered
 names for never relying on order, which keeps every failure safe (ADR 0008).
+
+**Q19 Automated checks instead of manual ones** (decided 2026-12-22, replaces Q16's per-step checklist).
+- Real-player tests (`tests/TuneDeck.Player.Tests`) do what the checklist did: connect, add, edit tags, tidy up,
+  never overwrite, stop part-way. They run only with `TUNEDECK_PLAYER_TESTS=1` and a Sony player plugged in,
+  and skip everywhere else (CI has no Walkman). Each step that touches the device runs them before its PR.
+- They write only to two folders named for the run, which must not exist beforehand; both are removed
+  afterwards (to a temporary trash), and the rest of the Music folder must be exactly as it was. Songs are
+  silent MP3s built in the test, so no one's music is copied.
+- View-model tests (`tests/TuneDeck.App.Tests`) drive the main window's logic over the fake player on a
+  one-thread UI context: connect, tag panel, Tidy up from scan to applied, unplug mid-run.
+- A person checks only what a test can't: a physical unplug mid-run and the names on the player's own screen,
+  once, before v1.0.0 (step 7). Real-window UI tests (FlaUI) are added only if layout bugs keep slipping through.
+Why: the checklist needed the user at the PC and the screen taken over; the fake already covers every unplug
+point, and the real-player run showed the same behaviour as the fake (ADR 0009).
