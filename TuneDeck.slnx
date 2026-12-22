@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TuneDeck.App/TuneDeck.App.csproj" />
+    <Project Path="src/TuneDeck.Core/TuneDeck.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TuneDeck.Core.Tests/TuneDeck.Core.Tests.csproj" />
+  </Folder>
+</Solution>

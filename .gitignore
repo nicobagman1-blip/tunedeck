@@ -1,0 +1,22 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+*.binlog
+
+# IDEs
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Local secrets and environment
+.env
+.env.*
+!.env.example
+
+# Handoff notes stay out of the repo
+NEXT-SESSION.md

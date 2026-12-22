@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>TuneDeck.App</RootNamespace>
+    <AssemblyName>TuneDeck</AssemblyName>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- WPF0001: ThemeMode (follow the Windows light/dark theme, Q13) is marked experimental by WPF.
+         CS1591: XAML-generated code has no doc comments. -->
+    <NoWarn>$(NoWarn);WPF0001;CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TuneDeck.Core\TuneDeck.Core.csproj" />
+  </ItemGroup>
+</Project>
