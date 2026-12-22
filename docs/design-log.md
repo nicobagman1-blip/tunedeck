@@ -140,3 +140,11 @@ point, and the real-player run showed the same behaviour as the fake (ADR 0009).
 Why: recordings are made on the player, so copying them off is the useful action; the snapshot already holds
 every name and depth, so warnings cost nothing; the same limit applies wherever `TransferRules` applies it.
 See ADR 0010.
+
+**Q21 Polish and v1.0.0** (step 7, decided 2026-12-22).
+- Polish covers: counts in words ("3 files", never "file(s)"), a queue summary without zero counts, "Open log
+  folder" on the error screen, and Restore enabled only with a selection. Alt-key access keys are left out.
+- v1.0.0 is a git tag plus the CHANGELOG entry; no GitHub Release with binaries (Q15). The owner's PC gets it
+  through `install.ps1` after the merge.
+- The Q19 manual check (a physical unplug mid-queue, names on the player's screen) is done once on the PR.
+Why: the review found no broken keys, empty states or theme handling; these were the rough edges a user sees.

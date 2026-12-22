@@ -5,7 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
+First release: everything below, from steps 1-7 (Q5 scope). Installed with `install.ps1`; no binaries are published.
+
 ### Added
+- An error screen now has "Open log folder" next to "Try again"; an unexpected error names the log folder (step 7).
 - Recordings tab (step 6, Q12, ADR 0010): "Export to PC…" copies the selected recording or folder, or all
   recordings, to a folder chosen on the PC, keeping subfolders. The player is only read; a name taken on the
   PC gets a number ("FM001 (2).mp3"), so no PC file is overwritten; each copy is size-checked and an
@@ -54,4 +59,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Design log, ADRs 0001-0005, threat model, `install.ps1`.
 
 ### Changed
+- Counts read as words: "1 file", "3 files" instead of "3 file(s)"; the queue summary leaves out zero counts
+  ("Finished: 3 done.") (step 7, Q21).
+- Restore in the Trash tab is available only while entries are selected, instead of asking for a selection afterwards.
+- Version 1.0.0.
 - The adapter opens the player read-only and asks for write access only for the length of one change.
+
+[Unreleased]: https://github.com/nicobagman1-blip/tunedeck/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/nicobagman1-blip/tunedeck/tree/v1.0.0

@@ -12,6 +12,7 @@ using TuneDeck.App.Dialogs;
 using TuneDeck.App.ViewModels;
 using TuneDeck.Core;
 using TuneDeck.Core.Browsing;
+using TuneDeck.Core.Logging;
 using TuneDeck.Core.Tags;
 using TuneDeck.Core.Trash;
 
@@ -219,7 +220,7 @@ public partial class MainWindow : Window
         {
             MessageBoxResult answer = MessageBox.Show(
                 this,
-                $"Change the tags of {panel.FolderSongs} song(s) in {panel.Heading}?\n\nThe player can't change files in place, so TuneDeck copies each song to this PC, changes it, uploads it again, and moves the old copy to the trash for {TrashStore.RetentionDays} days.",
+                $"Change the tags of {Counted.Of(panel.FolderSongs, "song")} in {panel.Heading}?\n\nThe player can't change files in place, so TuneDeck copies each song to this PC, changes it, uploads it again, and moves the old copy to the trash for {TrashStore.RetentionDays} days.",
                 "Change tags",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question,
@@ -369,23 +370,27 @@ public partial class MainWindow : Window
         return (element as TreeViewItem)?.DataContext as NodeViewModel;
     }
 
+    private void OnTrashSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        _viewModel.Trash.Select(TrashList.SelectedItems.OfType<TrashEntry>().ToList());
+
     private void OnRestoreClick(object sender, RoutedEventArgs e)
     {
-        List<TrashEntry> selected = TrashList.SelectedItems.OfType<TrashEntry>().ToList();
-        if (selected.Count == 0)
+        if (_viewModel.Trash.HasSelection)
         {
-            MessageBox.Show(this, "Select the files to restore first.", "Restore", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            _viewModel.Restore(_viewModel.Trash.Selection);
         }
-
-        _viewModel.Restore(selected);
     }
 
-    private void OnOpenTrashClick(object sender, RoutedEventArgs e)
+    private void OnOpenTrashClick(object sender, RoutedEventArgs e) => OpenFolder(_viewModel.Trash.FolderPath);
+
+    private void OnOpenLogClick(object sender, RoutedEventArgs e) => OpenFolder(FileLog.DefaultDirectory);
+
+    // The path is passed as one argument, never through a shell (A05).
+    private static void OpenFolder(string path)
     {
-        Directory.CreateDirectory(_viewModel.Trash.FolderPath);
+        Directory.CreateDirectory(path);
         var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
-        start.ArgumentList.Add(_viewModel.Trash.FolderPath);
+        start.ArgumentList.Add(path);
         Process.Start(start)?.Dispose();
     }
 

@@ -42,7 +42,14 @@ public sealed record QueueSummary(QueueOutcome Outcome, int Done, int Refused, i
     {
         get
         {
-            string counts = string.Format(CultureInfo.CurrentCulture, "{0} done, {1} refused, {2} failed, {3} not started.", Done, Refused, Failed, NotStarted);
+            string[] parts =
+            [
+                .. Part(Done, "done"),
+                .. Part(Refused, "refused"),
+                .. Part(Failed, "failed"),
+                .. Part(NotStarted, "not started"),
+            ];
+            string counts = parts.Length == 0 ? "nothing to do." : string.Join(", ", parts) + ".";
             return Outcome switch
             {
                 QueueOutcome.Completed => "Finished: " + counts,
@@ -51,4 +58,8 @@ public sealed record QueueSummary(QueueOutcome Outcome, int Done, int Refused, i
             };
         }
     }
+
+    // Zero counts are left out, so a normal run reads "Finished: 3 done."
+    private static string[] Part(int count, string what) =>
+        count == 0 ? [] : [string.Create(CultureInfo.CurrentCulture, $"{count} {what}")];
 }

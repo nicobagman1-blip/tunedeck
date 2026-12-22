@@ -1,3 +1,4 @@
+using TuneDeck.Core;
 using TuneDeck.Core.Arrange;
 using TuneDeck.Core.Browsing;
 using TuneDeck.Core.Devices;
@@ -111,7 +112,7 @@ public sealed class TidyViewModel : ObservableObject, IDisposable
     public async Task ScanAsync()
     {
         IsScanning = true;
-        Status = $"Reading the tags of {Total} file(s) from the player…";
+        Status = $"Reading the tags of {Counted.Of(Total, "file")} from the player…";
         var progress = new Progress<int>(n => Done = n);
         CancellationToken token = _cancel.Token;
         try

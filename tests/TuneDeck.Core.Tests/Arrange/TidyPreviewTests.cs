@@ -40,6 +40,19 @@ public sealed class TidyPreviewTests
     }
 
     [Fact]
+    public void Summary_CountsInWords()
+    {
+        TidyPreview preview = Preview();
+
+        Assert.Equal("3 of 3 changes ticked, 2 empty folders to remove, 1 song left unchanged, 0 already tidy.", preview.Summary);
+
+        Row(preview, "Baby Bird").IsChosen = false;
+        Row(preview, "Perfect").IsChosen = false;
+
+        Assert.Equal("1 of 3 changes ticked, 1 empty folder to remove, 1 song left unchanged, 0 already tidy.", preview.Summary);
+    }
+
+    [Fact]
     public void Untick_ASong_DropsItAndTheFolderItKeepsFull()
     {
         TidyPreview preview = Preview();
