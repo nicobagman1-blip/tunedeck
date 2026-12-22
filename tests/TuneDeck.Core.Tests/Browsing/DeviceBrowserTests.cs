@@ -167,4 +167,12 @@ public class DeviceBrowserTests
         storage.Unplugged = true;
         Assert.Throws<DeviceException>(() => new DeviceBrowser(storage).Load());
     }
+
+    [Fact]
+    public void ListFolder_HidesUnfinishedUploads()
+    {
+        FakeStorage player = Players.Walkman().AddFile("\\MUSIC\\~tdpart~Half.mp3", 10);
+
+        Assert.DoesNotContain(new DeviceBrowser(player).ListFolder("\\MUSIC"), e => e.Name.Contains("~tdpart~", StringComparison.Ordinal));
+    }
 }

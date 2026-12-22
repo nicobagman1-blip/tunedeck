@@ -7,6 +7,9 @@
     <PackageReference Include="MediaDevices" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="TuneDeck.Device.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\TuneDeck.Core\TuneDeck.Core.csproj" />
   </ItemGroup>
 </Project>

@@ -46,4 +46,49 @@ public class DevicePathTests
         Assert.Equal(0, new StorageSpace(0, 0).UsedFraction);
         Assert.Equal(0, new StorageSpace(100, 200).UsedBytes);
     }
+
+    [Theory]
+    [InlineData("New folder")]
+    [InlineData("01 - Song (Live).mp3")]
+    public void IsValidNewName_AcceptsOrdinaryNames(string name) => Assert.True(DevicePath.IsValidNewName(name));
+
+    [Theory]
+    [InlineData("a:b")]
+    [InlineData("what?")]
+    [InlineData("star*")]
+    [InlineData("trailing.")]
+    [InlineData("trailing ")]
+    [InlineData(" leading")]
+    [InlineData("..")]
+    [InlineData("a\\b")]
+    public void IsValidNewName_RejectsNamesThePlayerCannotStore(string name) => Assert.False(DevicePath.IsValidNewName(name));
+
+    [Fact]
+    public void IsValidNewName_RejectsOverlongNames() =>
+        Assert.False(DevicePath.IsValidNewName(new string('a', DevicePath.MaxNewNameLength + 1)));
+
+    [Theory]
+    [InlineData("\\MUSIC\\A\\b.mp3", "\\MUSIC\\A", "b.mp3")]
+    [InlineData("\\MUSIC", "\\", "MUSIC")]
+    [InlineData("\\", "\\", "")]
+    public void ParentAndName(string path, string parent, string name)
+    {
+        Assert.Equal(parent, DevicePath.Parent(path));
+        Assert.Equal(name, DevicePath.Name(path));
+    }
+
+    [Theory]
+    [InlineData("\\MUSIC\\A", "\\music\\", true)]
+    [InlineData("\\MUSIC", "\\MUSIC", true)]
+    [InlineData("\\MUSICAL", "\\MUSIC", false)]
+    [InlineData("\\MUSIC", "\\MUSIC\\A", false)]
+    public void IsSameOrInside(string path, string folder, bool expected) =>
+        Assert.Equal(expected, DevicePath.IsSameOrInside(path, folder));
+
+    [Theory]
+    [InlineData("\\MUSIC\\A", true)]
+    [InlineData("\\MUSIC\\..\\A", false)]
+    [InlineData("MUSIC", false)]
+    [InlineData(null, false)]
+    public void IsSafePath(string? path, bool expected) => Assert.Equal(expected, DevicePath.IsSafePath(path));
 }

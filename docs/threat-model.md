@@ -2,7 +2,8 @@
 
 TuneDeck is a local, single-user Windows app with no network access, no accounts and no money.
 It does handle untrusted input (files and metadata from the device and from the PC) and it deletes data,
-so these are the cases worth designing against. Reviewed 2026-12-22, before any device code exists.
+so these are the cases worth designing against. Reviewed 2026-12-22, before any device code exists;
+mitigations for T1, T4 and T5 implemented and reviewed in step 3 (see the status notes below the table).
 
 ## Assets
 - The music, audiobooks and recordings on the player.
@@ -21,6 +22,17 @@ so these are the cases worth designing against. Reviewed 2026-12-22, before any 
 | T6 | Logs | Leaking personal data | Log operations and errors only, not file contents or PC paths outside the transfer | A09 |
 | T7 | Dependencies and CI | Compromised package or Action | Few packages, lockfiles, locked restore, Dependabot, Actions pinned to SHAs, `contents: read` | A03 |
 | T8 | ffmpeg (post-v1) | Running an untrusted or replaced binary | Run by explicit path chosen by the user, arguments as a list, never a shell string | A05, A08 |
+
+## Status (step 3)
+- **T1:** local paths in the trash and staging are built by `LocalPaths` from sanitised names only;
+  traversal names are rejected and the final path is checked to stay directly inside its folder. Trash
+  records read back from disk are validated like any other input. Tests: `LocalPathsTests`, `TrashStoreTests`.
+- **T4:** every delete goes through the trash with a size check first; delete, move and rename ask for
+  confirmation; protected files and the content folders themselves are refused by `TransferRules`.
+- **T5:** uploads use `~tdpart~` names and are size-checked before the rename; leftovers are removed on
+  connect; the queue stops on failure and reports done, failed and not started. Checked on the real
+  player by unplugging mid-copy (ADR 0006).
+- **T6:** queue and trash log device paths and file names only, never full PC paths.
 
 ## Out of scope
 - Malware already running as the user: it can change the player without TuneDeck.

@@ -78,7 +78,7 @@ public class PlayerConnectionTests
         _discovery.Plugged.Add(() => Failing(true));
         using var connection = new PlayerConnection(_discovery, _log);
 
-        Assert.Throws<DeviceException>(connection.Refresh);
+        Assert.Throws<DeviceException>(() => connection.Refresh());
         Assert.True(_discovery.Opened.Single().IsDisposed);
     }
 
@@ -88,7 +88,7 @@ public class PlayerConnectionTests
         bool fail = true;
         _discovery.Plugged.Add(() => Failing(fail));
         using var connection = new PlayerConnection(_discovery, _log);
-        Assert.Throws<DeviceException>(connection.Refresh);
+        Assert.Throws<DeviceException>(() => connection.Refresh());
 
         fail = false;
 
@@ -100,7 +100,7 @@ public class PlayerConnectionTests
     {
         using var connection = new PlayerConnection(_discovery, _log);
         _discovery.ListFails = true;
-        Assert.Throws<DeviceException>(connection.Refresh);
+        Assert.Throws<DeviceException>(() => connection.Refresh());
     }
 
     private static FakeStorage Failing(bool spaceFails)
@@ -108,5 +108,54 @@ public class PlayerConnectionTests
         FakeStorage storage = Players.Walkman();
         storage.SpaceFails = spaceFails;
         return storage;
+    }
+
+    [Fact]
+    public void Connect_RemovesUnfinishedUploads_AndHidesNone()
+    {
+        FakeStorage player = Players.Walkman().AddFile("\\MUSIC\\Beta\\~tdpart~Half.mp3", 10);
+        _discovery.Plugged.Add(() => player);
+        using var connection = new PlayerConnection(_discovery, _log);
+
+        connection.Refresh();
+
+        Assert.DoesNotContain("\\MUSIC\\Beta\\~tdpart~Half.mp3", player.Files);
+        Assert.Contains(_log.Lines, l => l.Contains("Removed unfinished upload", StringComparison.Ordinal));
+        Assert.False(player.WritesAllowed);
+    }
+
+    [Fact]
+    public void Connect_WhenCleanupFails_StillConnects()
+    {
+        FakeStorage player = Players.Walkman().AddFile("\\MUSIC\\~tdpart~Half.mp3", 10);
+        player.BeforeWrite = (_, _) => throw new DeviceException("read-only");
+        _discovery.Plugged.Add(() => player);
+        using var connection = new PlayerConnection(_discovery, _log);
+
+        Assert.Equal(ConnectionChange.Connected, connection.Refresh().Change);
+        Assert.Contains(_log.Lines, l => l.StartsWith("ERROR Removing unfinished uploads", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Reread_ReadsTheConnectedPlayerAgain()
+    {
+        FakeStorage player = Players.Walkman();
+        _discovery.Plugged.Add(() => player);
+        using var connection = new PlayerConnection(_discovery, _log);
+        DeviceSnapshot first = connection.Refresh().Snapshot!;
+        player.AddFile("\\MUSIC\\New.mp3", 10);
+
+        RefreshResult result = connection.Refresh(reread: true);
+
+        Assert.Equal(ConnectionChange.Reread, result.Change);
+        Assert.Equal(first.Areas[0].Tree!.FileCount + 1, result.Snapshot!.Areas[0].Tree!.FileCount);
+    }
+
+    [Fact]
+    public void Use_WithoutThatPlayer_Throws()
+    {
+        using var connection = new PlayerConnection(_discovery, _log);
+
+        Assert.Throws<DeviceException>(() => connection.Use("walkman-1", (_, _) => { }));
     }
 }
