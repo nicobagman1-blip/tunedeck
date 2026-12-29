@@ -4,9 +4,9 @@
     "net10.0": {
       "z440.atl.core": {
         "type": "Direct",
-        "requested": "[8.1.0, )",
-        "resolved": "8.1.0",
-        "contentHash": "3IUcigiKKJg00U1PKj52RY1GbUtKqc8pzxIo7fYcoZqjh8AjVOALKt9TpKEq3Nv6LKQFiBg90dnMf6sEA5zm0Q==",
+        "requested": "[8.2.0, )",
+        "resolved": "8.2.0",
+        "contentHash": "hTI2IJuuiaZqYkgUZhNMjtTbbyecKsAWa7SUm9+kwFi6BuNIPPHH/c4a2ArzWYWTwOE8xKD3eAelJgy6XDl8Mw==",
         "dependencies": {
           "Ude.NetStandard": "1.2.0"
         }
