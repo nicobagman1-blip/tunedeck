@@ -1,7 +1,6 @@
 ; Installs TuneDeck Player for the current user, without admin rights (Q23, ADR 0011).
 ; Build: makensis player/installer/player.nsi (NSIS 3; from Linux or Windows)
 Unicode true
-Target amd64-unicode
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
 ManifestDPIAware true
