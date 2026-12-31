@@ -78,7 +78,9 @@
       say(`Adding ${added + failed + 1} of ${audioFiles.length - unsupported}. Keep this open.`, true);
       try {
         const track = await lib.describe(file, file.webkitRelativePath || file.name);
-        await write((details, contents) => { details.put(track); contents.put(file, track.id); });
+        // The bytes, not the picked file: a browser may keep only a link to that, which breaks when it moves.
+        const copy = new Blob([await file.arrayBuffer()], { type: file.type });
+        await write((details, contents) => { details.put(track); contents.put(copy, track.id); });
         added++;
       } catch (error) {
         if (error?.name === 'QuotaExceededError') { full = true; break; }
