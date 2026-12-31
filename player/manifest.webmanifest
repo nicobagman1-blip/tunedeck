@@ -1,0 +1,14 @@
+{
+  "name": "TuneDeck Player",
+  "short_name": "TuneDeck",
+  "description": "Plays your MP3 player's library on a PC or phone, offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5fb",
+  "theme_color": "#6d3fc4",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

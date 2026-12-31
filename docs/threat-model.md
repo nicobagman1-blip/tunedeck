@@ -68,6 +68,13 @@ mitigations for T1, T4 and T5 implemented and reviewed in step 3 (see the status
 - **T6:** exports log the device path and the PC file name only; PC write errors are logged by type, since
   their messages hold PC paths.
 
+## TuneDeck Player (Q22, ADR 0011)
+- **T3:** tags and WAV headers are parsed with every length checked against the data read, text capped at 250
+  characters, tags at 16 MB; damaged input gives an empty field or a file that is skipped. Tag text reaches the
+  page only as text, never as HTML. Tests: `player/tests/library.test.js`.
+- **Privacy:** songs stay in the browser's storage on the device. The page's content security policy allows
+  loading only from its own origin, and there are no third-party scripts, fonts or packages (T7).
+
 ## Out of scope
 - Malware already running as the user: it can change the player without TuneDeck.
 - Physical access to the player.

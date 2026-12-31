@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f7f5fb">
+  <title>TuneDeck Player</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="player.css">
+</head>
+<body>
+  <main class="device" id="device">
+    <section class="screen" aria-label="Display">
+      <header class="status">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="3.5" y="7.5" width="25" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="3"/>
+          <path d="M9 13.5h6M9 18.5h4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="21.5" cy="16" r="3.5" fill="var(--accent)"/>
+        </svg>
+        <h1 id="heading">TuneDeck</h1>
+        <span id="flags"></span>
+      </header>
+      <div id="list" class="list"></div>
+      <div id="now" class="now" hidden>
+        <p id="title" class="title"></p>
+        <p id="artist"></p>
+        <p id="album"></p>
+        <div class="light" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Position in the song">
+        <div class="times"><span id="elapsed">0:00</span><span id="place"></span><span id="total">0:00</span></div>
+      </div>
+      <p id="message" class="message" role="status" hidden></p>
+    </section>
+
+    <section class="controls" aria-label="Controls">
+      <button id="back" type="button" title="Back. Hold for the Home menu">BACK<small>HOME</small></button>
+      <button id="zap" type="button" title="Play a short clip of each song. Hold for bass boost">ZAP<small>BASS</small></button>
+      <div class="shuttle">
+        <button id="prev" type="button" aria-label="Previous. Hold to rewind">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5v14L9 12z"/></svg></button>
+        <button id="play" type="button" aria-label="Play, pause or choose">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M8 5v14l11-7z"/></svg></button>
+        <button id="next" type="button" aria-label="Next. Hold to fast-forward">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+      </div>
+      <button id="volDown" type="button" aria-label="Volume down">VOL −</button>
+      <button id="volUp" type="button" aria-label="Volume up">VOL +</button>
+    </section>
+  </main>
+
+  <input id="pickFolder" type="file" webkitdirectory multiple hidden>
+  <input id="pickFiles" type="file" accept="audio/*,.mp3,.wav" multiple hidden>
+  <script src="library.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
