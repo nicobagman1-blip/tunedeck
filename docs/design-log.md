@@ -141,6 +141,17 @@ Why: recordings are made on the player, so copying them off is the useful action
 every name and depth, so warnings cost nothing; the same limit applies wherever `TransferRules` applies it.
 See ADR 0010.
 
+**Q22 TuneDeck Player** (decided 2026-12-31, widens Q2 and Q3).
+- The owner wants TuneDeck to also act as the player, so the library can be used on the PC and the phone.
+- One web page in `player/` for both; the WPF app stays the manager of the real player. See ADR 0011.
+- It has the NWZ-B172F's keys (BACK/HOME, ZAP/BASS, shuttle, VOL) with a taller display that also takes taps.
+  FM radio and voice recording are left out. It carries no Sony names, logos or artwork (Q6).
+- The look takes after Vikora, the owner's other app, with its own colour schemes: violet, amber, coral, blue.
+
+**Q23 Installing the player** (decided 2026-12-31).
+- The browser installs it, from the page's HTTPS address (GitHub Pages, once the owner turns it on). No .exe.
+Why: the owner can't take .exe files; the same address then also serves the phone.
+
 **Q21 Polish and v1.0.0** (step 7, decided 2026-12-22).
 - Polish covers: counts in words ("3 files", never "file(s)"), a queue summary without zero counts, "Open log
   folder" on the error screen, and Restore enabled only with a selection. Alt-key access keys are left out.

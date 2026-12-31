@@ -24,7 +24,7 @@ jobs:
 
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          languages: csharp, actions
+          languages: csharp, actions, javascript-typescript
           # No build needed; the WPF project only builds on Windows.
           build-mode: none
 

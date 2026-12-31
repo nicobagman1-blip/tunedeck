@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- TuneDeck Player (`player/`, Q22, ADR 0011): a web page that works like the player and plays the library copied
+  from it on a PC or phone, offline. Music by song, artist, album and folder; audiobooks and voice recordings
+  that continue where they stopped; ZAP clips, bass boost, play modes, lock-screen controls; four colour schemes
+  in light and dark.
+
 ## [1.0.0] - 2026-12-22
 
 First release: everything below, from steps 1-7 (Q5 scope). Installed with `install.ps1`; no binaries are published.
