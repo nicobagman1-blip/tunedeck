@@ -10,8 +10,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
   from it on a PC or phone, offline. Music by song, artist, album and folder; audiobooks and voice recordings
   that continue where they stopped; ZAP clips, bass boost, play modes, lock-screen controls; four colour schemes
   in light and dark.
-- A Windows installer for TuneDeck Player (Q23): for the current user, with Start menu and desktop shortcuts, a window
-  of its own and an uninstaller.
 
 ## [1.0.0] - 2026-12-22
 

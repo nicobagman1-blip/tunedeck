@@ -32,17 +32,17 @@ Plug in the player; TuneDeck finds it and shows its **Music**, **Audiobooks** an
 [`player/`](player/index.html) is a second, separate part: a web page that works like the player itself, with a small
 display, BACK/HOME, ZAP/BASS, a shuttle and volume keys. It plays the library copied from the player, offline.
 
-- **On a PC:** run `TuneDeck-Player-Setup.exe`, start **TuneDeck Player**, choose "Add a folder…" and pick the copied
-  folder. It needs no admin rights and opens in its own Edge or Chrome window. Opening `player/index.html` works too.
-- **On a phone:** the page must be served over HTTPS, for example with GitHub Pages. Copy the folder to the phone,
-  open the page, use the browser's "Add to Home screen", then "Add a folder…".
+- **On a PC:** open the page's address in Edge or Chrome and choose the install button in the address bar. It gets its
+  own window and Start menu entry; nothing is downloaded and run. Then "Add a folder…" and pick the copied folder.
+- **On a phone:** copy the folder to the phone, open the same address, "Add to Home screen", then "Add a folder…".
+- **The address:** installing needs HTTPS. With GitHub Pages set to `main` and `/ (root)` it is
+  `https://<owner>.github.io/tunedeck/player/`. Without it, open `player/index.html` from a folder: it plays the
+  same on a PC, but can't be installed.
 - Music, audiobooks and voice recordings go to their own lists. Audiobooks and recordings continue where you stopped.
 - Short press ZAP for 15-second clips of each song; hold it for bass boost. Hold BACK for Home.
 - Settings hold the play mode, four colour schemes, and light or dark.
-- To build the installer: `makensis player/installer/player.nsi` ([NSIS](https://nsis.sourceforge.io/) 3). It is not
-  signed, so Windows may warn the first time. Uninstall from Windows Settings; it asks before removing the songs.
-- Songs are copied into the browser's own storage on that device and are never sent anywhere. When the player is used as
-  a page in the everyday browser, clearing its data removes them. WMA files are skipped, as browsers can't play them.
+- Songs are copied into the browser's own storage on that device and are never sent anywhere. Clearing the
+  browser's data for the page removes them. WMA files are skipped, as browsers can't play them.
 
 ## Why
 

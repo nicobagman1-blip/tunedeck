@@ -20,6 +20,3 @@ TestResults/
 
 # Handoff notes stay out of the repo
 NEXT-SESSION.md
-
-# Built by player/installer/player.nsi
-TuneDeck-Player-Setup.exe
