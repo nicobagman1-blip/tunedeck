@@ -148,6 +148,13 @@ See ADR 0010.
   FM radio and voice recording are left out. It carries no Sony names, logos or artwork (Q6).
 - The look takes after Vikora, the owner's other app, with its own colour schemes: violet, amber, coral, blue.
 
+**Q23 Installer for the player** (decided 2026-12-31).
+- An NSIS installer, `player/installer/player.nsi`: per user, no admin rights, file by file uninstall.
+- The shortcuts open the page in an Edge (or Chrome) app window with a browser profile of its own in
+  `%LOCALAPPDATA%\TuneDeckPlayer`, so clearing the everyday browser's data doesn't remove the songs.
+- Uninstalling asks before it removes that folder. CI installs, starts, updates and uninstalls it on Windows.
+Why: a browser window is already on every Windows 11 PC; a program with its own web view would add a second build.
+
 **Q21 Polish and v1.0.0** (step 7, decided 2026-12-22).
 - Polish covers: counts in words ("3 files", never "file(s)"), a queue summary without zero counts, "Open log
   folder" on the error screen, and Restore enabled only with a selection. Alt-key access keys are left out.

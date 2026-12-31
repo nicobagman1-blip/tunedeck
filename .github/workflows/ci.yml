@@ -28,6 +28,23 @@ jobs:
       - name: Test the web player
         run: node --test player/tests/*.test.js
 
+  player-installer:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get NSIS
+        run: choco install nsis --version 3.11.0 --yes --no-progress
+
+      - name: Build the installer
+        run: '& "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /V2 /WX player\installer\player.nsi'
+
+      - name: Install, start, update and uninstall
+        run: .\player\installer\test.ps1 -Setup .\player\installer\TuneDeck-Player-Setup.exe
+
   build:
     runs-on: windows-latest
     timeout-minutes: 20
